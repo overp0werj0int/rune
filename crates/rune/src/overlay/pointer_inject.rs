@@ -480,17 +480,18 @@ impl OverlayCore {
         self.dispatch_button(app, InputSource::Native, button, pressed, None, crate::window::map_mods(self.mods));
     }
 
-    /// Native winit `MouseWheel` routed through `PointerOwnership` and `host_events::wheel`.
+    /// Native winit `MouseWheel` routed through `PointerOwnership` and `host_events::wheel_step_timed`.
     pub(super) fn native_mouse_wheel(
         &mut self,
         app: &mut dyn OverlayApp,
         delta: winit::event::MouseScrollDelta,
         phase: winit::event::TouchPhase,
+        time: Option<f64>,
     ) {
         if self.pointer_owner.step(OwnershipEvent::Wheel(InputSource::Native)).is_empty() { return; }
         let scale = self.live_scale().unwrap_or(1.0);
         let (phase, cancelled) = host_events::gesture_step(phase);
-        host_events::wheel_step(app.rt_mut(), delta, phase, cancelled, scale, self.mods);
+        host_events::wheel_step_timed(app.rt_mut(), delta, phase, cancelled, time, scale, self.mods);
         self.dirty = true;
         self.release_frame_hold();
     }

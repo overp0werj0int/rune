@@ -23,6 +23,8 @@ pub(in crate::runtime) enum ScrollMode {
     Glide { v: f32, to: GlideTo, direct: bool, hand: Hand },
     /// Easing to where a notched mouse wheel sent it (`runtime/scroll/wheel.rs`).
     Wheel { curve: WheelEase, hand: Hand },
+    /// Coasting on a trackpad fling's curve (`runtime/scroll/fling.rs`).
+    Fling { fling: scroll_fling::Fling, hand: Hand },
 }
 
 /// The hand latches a mode carries from frame to frame, whatever moves the offset.
@@ -94,14 +96,14 @@ impl ScrollMode {
     pub(in crate::runtime) fn hand(self) -> Hand {
         match self {
             ScrollMode::Rest(hand) | ScrollMode::Pinned(hand) => hand,
-            ScrollMode::Momentum { hand, .. } | ScrollMode::Glide { hand, .. } | ScrollMode::Wheel { hand, .. } => hand,
+            ScrollMode::Momentum { hand, .. } | ScrollMode::Glide { hand, .. } | ScrollMode::Wheel { hand, .. } | ScrollMode::Fling { hand, .. } => hand,
         }
     }
 
     fn hand_mut(&mut self) -> &mut Hand {
         match self {
             ScrollMode::Rest(hand) | ScrollMode::Pinned(hand) => hand,
-            ScrollMode::Momentum { hand, .. } | ScrollMode::Glide { hand, .. } | ScrollMode::Wheel { hand, .. } => hand,
+            ScrollMode::Momentum { hand, .. } | ScrollMode::Glide { hand, .. } | ScrollMode::Wheel { hand, .. } | ScrollMode::Fling { hand, .. } => hand,
         }
     }
 
@@ -144,6 +146,13 @@ impl ScrollMode {
         ScrollMode::Wheel { curve, hand: self.hand() }
     }
 
+    /// The same mode coasting on `fling`, keeping the hand's latches.
+    pub(in crate::runtime) fn to_fling(self, fling: scroll_fling::Fling) -> Self {
+        #[cfg(test)]
+        note_write();
+        ScrollMode::Fling { fling, hand: self.hand() }
+    }
+
     /// The wheel's ease, while one runs.
     pub(in crate::runtime) fn wheel(self) -> Option<WheelEase> {
         match self {
@@ -156,6 +165,7 @@ impl ScrollMode {
     pub(in crate::runtime) fn coast(self) -> f32 {
         match self {
             ScrollMode::Momentum { v, .. } => v,
+            ScrollMode::Fling { fling, .. } => fling.velocity() as f32,
             _ => 0.0,
         }
     }
@@ -319,6 +329,13 @@ impl XMotion {
             XMotion::Momentum(_) => {
                 *self = XMotion::Rest;
                 return XStepped { moving: false, source: None, by_hand: false };
+            }
+            XMotion::Fling(mut fling) => {
+                let (delta, running) = fling.step(f64::from(dt));
+                *offset += delta;
+                let edge = *offset <= 0.0 || *offset >= max;
+                *self = if running && !edge { XMotion::Fling(fling) } else { XMotion::Rest };
+                (true, crate::ScrollSource::Momentum, false)
             }
             XMotion::Wheel(mut curve) => {
                 curve.follow(*offset);

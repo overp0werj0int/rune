@@ -21,6 +21,11 @@ pub(crate) fn delta_pinch_enabled(is_macos: bool) -> bool {
 /// Translates a host-neutral wheel input (window points) into runtime pinch-wheel, `WheelEvent`,
 /// or pointer-less phase begin/end notifications, scaled into view points.
 pub(crate) fn wheel_core(rt: &mut RuntimeCore, input: WheelInput) -> WheelOutcome {
+    wheel_core_timed(rt, input, None)
+}
+
+/// [`wheel_core`] carrying the platform's own input timestamp (`WheelEvent::time`), when given.
+pub(crate) fn wheel_core_timed(rt: &mut RuntimeCore, input: WheelInput, time: Option<f64>) -> WheelOutcome {
     match rt.pointer() {
         // Off macOS a trackpad pinch is a Ctrl + wheel; exclude Alt/Option so Ctrl+Option+wheel
         // stays an ordinary scroll/pan.
@@ -37,7 +42,8 @@ pub(crate) fn wheel_core(rt: &mut RuntimeCore, input: WheelInput) -> WheelOutcom
                     .notch(input.notch)
                     .ticks(input.ticks)
                     .unrouted_dy(input.unrouted_dy.map(|dy| dy / zoom))
-                    .page(input.page),
+                    .page(input.page)
+                    .time(time),
             );
             WheelOutcome::Scrolled
         }
@@ -273,6 +279,19 @@ pub(crate) fn wheel_from_delta_with_cancel(
     scale: f32,
     mods: crate::Mods,
 ) -> WheelOutcome {
+    wheel_from_delta_with_cancel_timed(rt, delta, phase, cancelled, None, scale, mods)
+}
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub(crate) fn wheel_from_delta_with_cancel_timed(
+    rt: &mut RuntimeCore,
+    delta: MouseScrollDelta,
+    phase: crate::GesturePhase,
+    cancelled: bool,
+    time: Option<f64>,
+    scale: f32,
+    mods: crate::Mods,
+) -> WheelOutcome {
     let precise = matches!(delta, MouseScrollDelta::PixelDelta(_));
     // Shift turns mouse-wheel line deltas horizontal; pixel-precise touchpad deltas keep their
     // axes in `on_wheel` (matching macOS and Wayland layer-shell), while unhandled deltas still
@@ -312,7 +331,7 @@ pub(crate) fn wheel_from_delta_with_cancel(
             pinch: delta_pinch_enabled(cfg!(target_os = "macos")),
         },
     );
-    wheel_core(rt, input)
+    wheel_core_timed(rt, input, time)
 }
 
 #[cfg(test)]
@@ -363,7 +382,7 @@ pub(crate) fn wheel(
 }
 
 /// Translates a winit `MouseWheel` event preserving `cancelled` from `TouchPhase::Cancelled`.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn wheel_step(
     rt: &mut RuntimeCore,
     delta: MouseScrollDelta,
@@ -372,7 +391,21 @@ pub(crate) fn wheel_step(
     scale: f32,
     mods: ModifiersState,
 ) {
-    let _ = wheel_from_delta_with_cancel(rt, delta, phase, cancelled, scale, map_mods(mods));
+    let _ = wheel_from_delta_with_cancel_timed(rt, delta, phase, cancelled, None, scale, map_mods(mods));
+}
+
+/// [`wheel_step`] carrying the platform's own input timestamp (`WindowEvent::MouseWheel::time`).
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub(crate) fn wheel_step_timed(
+    rt: &mut RuntimeCore,
+    delta: MouseScrollDelta,
+    phase: crate::GesturePhase,
+    cancelled: bool,
+    time: Option<f64>,
+    scale: f32,
+    mods: ModifiersState,
+) {
+    let _ = wheel_from_delta_with_cancel_timed(rt, delta, phase, cancelled, time, scale, map_mods(mods));
 }
 
 /// Translates a phased, pixel-precise OS touchpad scroll delta (physical pixels) with an

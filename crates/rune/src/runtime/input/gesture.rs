@@ -70,6 +70,7 @@ impl RuntimeCore {
             self.sync_primary_pointer(cx::PrimaryPointer::Hover);
         }
         if ev.phase == GesturePhase::Began { self.wheel_began(); }
+        self.throw_arrived(&ev);
         let moved = ev.dx != 0.0 || ev.dy != 0.0;
         if moved {
             self.dismiss_help_on_scroll();
@@ -88,6 +89,7 @@ impl RuntimeCore {
                 && let Some(start) = self.offer_wheel(gesture, ev)
             {
                 self.wheel_scroll_for(gesture, ev, phased, start);
+                if ev.phase == GesturePhase::Ended && !ev.cancelled { self.throw_released(gesture, ev.x, ev.y); }
             }
         }
         if ev.phase == GesturePhase::Ended {

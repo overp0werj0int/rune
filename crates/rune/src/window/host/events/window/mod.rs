@@ -190,7 +190,11 @@ impl Host {
             WindowEvent::Focused(focused) => self.on_focus(focused),
             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } => self.on_keyboard_input(event_loop, event),
             WindowEvent::Ime(ime) => self.on_ime(event_loop, ime),
-            WindowEvent::MouseWheel { delta, phase, .. } => self.on_wheel(delta, phase),
+            WindowEvent::MouseWheel { delta, phase, time, .. } => self.on_wheel(delta, phase, time.map(|t| t.as_secs_f64())),
+            // Fingers resting on the touchpad stop a fling.
+            WindowEvent::HoldGesture { phase: winit::event::TouchPhase::Started, time, .. } => {
+                self.on_touchpad_hold(time.map(|t| t.as_secs_f64()));
+            }
             WindowEvent::PinchGesture { delta, phase, .. } => self.on_pinch(delta, phase),
             WindowEvent::RotationGesture { delta, phase, .. } => self.on_rotation(delta, phase),
             WindowEvent::DoubleTapGesture { .. } => self.on_double_tap(),

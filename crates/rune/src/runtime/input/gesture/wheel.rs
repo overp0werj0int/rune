@@ -172,6 +172,7 @@ impl RuntimeCore {
                 self.apply_wheel_prefs(tx);
                 // Queued from an earlier frame: what lies under the pointer may have moved since.
                 self.wheel_scroll_for(gesture, ev, phased, start);
+                if ev.phase == GesturePhase::Ended && !ev.cancelled { self.throw_released(gesture, ev.x, ev.y); }
             }
             WheelOutcome::Taken | WheelOutcome::Drop => {
                 if ev.phase == GesturePhase::Ended && self.scroll.trackpad_momentum() {

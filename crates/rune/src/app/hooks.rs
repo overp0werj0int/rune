@@ -103,6 +103,10 @@ impl<S: 'static> App<S> {
         /// Called once per native focus transition, including while hidden or occluded.
         /// Headless scripts deliver the same callback with `{"focus": false}`.
         on_focus(f: fn(&mut S, bool, &mut Tx)) => runtime.on_focus;
+        /// Runs when fingers land on a touchpad without moving (Wayland's hold gesture): a canvas
+        /// with its own kinetic scroll (such as a zoomable map) stops coasting. Rune's own scroll
+        /// containers already stop on it.
+        on_touchpad_hold(f: fn(&mut S)) => runtime.on_touchpad_hold;
         /// Window-wide key-release hook: hears every non-IME key coming up before elements do,
         /// regardless of active modal scope, mirroring [`App::on_key_capture`]. Return `true` to
         /// consume the release (use [`Tx::live_only`] when the view need not rebuild); return `false`

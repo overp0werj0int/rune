@@ -45,6 +45,7 @@ pub(crate) struct PendingAxisFrame {
     pub horizontal: AxisFrame,
     pub vertical: AxisFrame,
     pub source: Option<AxisSource>,
+    pub time: Option<u32>,
 }
 
 /// Converts a Wayland `wl_pointer::axis_value120` delta into winit `LineDelta` detents.
@@ -353,13 +354,14 @@ impl Dispatch<WlPointer, HighResPointerData, WinitState> for HighResAxisState {
                     inner.phase = TouchPhase::Ended;
                 }
             },
-            wl_pointer::Event::Axis { axis: WEnum::Value(axis), value, .. } => {
+            wl_pointer::Event::Axis { time, axis: WEnum::Value(axis), value, .. } => {
                 if value.is_finite() {
                     let mut inner = udata.inner.lock().unwrap();
                     if inner.pending.is_none() {
                         inner.pending_surface = inner.surface.clone();
                     }
                     let frame = inner.pending.get_or_insert_with(PendingAxisFrame::default);
+                    frame.time = Some(time);
                     match axis {
                         wl_pointer::Axis::VerticalScroll => frame.vertical.absolute += value,
                         wl_pointer::Axis::HorizontalScroll => frame.horizontal.absolute += value,
@@ -374,12 +376,13 @@ impl Dispatch<WlPointer, HighResPointerData, WinitState> for HighResAxisState {
                 }
                 inner.pending.get_or_insert_with(PendingAxisFrame::default).source = Some(source);
             },
-            wl_pointer::Event::AxisStop { axis: WEnum::Value(axis), .. } => {
+            wl_pointer::Event::AxisStop { time, axis: WEnum::Value(axis) } => {
                 let mut inner = udata.inner.lock().unwrap();
                 if inner.pending.is_none() {
                     inner.pending_surface = inner.surface.clone();
                 }
                 let frame = inner.pending.get_or_insert_with(PendingAxisFrame::default);
+                frame.time = Some(time);
                 match axis {
                     wl_pointer::Axis::VerticalScroll => frame.vertical.stop = true,
                     wl_pointer::Axis::HorizontalScroll => frame.horizontal.stop = true,
@@ -459,6 +462,7 @@ impl Dispatch<WlPointer, HighResPointerData, WinitState> for HighResAxisState {
                     },
                 };
 
+                let time = frame.time.map(|ms| std::time::Duration::from_millis(u64::from(ms)));
                 let mut inner = udata.inner.lock().unwrap();
                 let wheel = translate_axis_frame(
                     frame,
@@ -475,7 +479,7 @@ impl Dispatch<WlPointer, HighResPointerData, WinitState> for HighResAxisState {
                     let device_id =
                         crate::event::DeviceId(crate::platform_impl::DeviceId::Wayland(DeviceId));
                     state.events_sink.push_window_event(
-                        WindowEvent::MouseWheel { device_id, delta, phase },
+                        WindowEvent::MouseWheel { device_id, delta, phase, time },
                         window_id,
                     );
                 }
@@ -576,6 +580,7 @@ mod tests {
             horizontal: AxisFrame { stop: true, ..Default::default() },
             vertical: AxisFrame { absolute: 1.0, ..Default::default() },
             source: Some(AxisSource::Finger),
+            ..Default::default()
         };
         assert_eq!(
             translate_axis_frame(partial_stop, 1.0, true, &mut stored),

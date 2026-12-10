@@ -226,7 +226,7 @@ fn axis_moving(st: &ScrollState, h: bool) -> bool {
     if h {
         !matches!(st.x.motion, XMotion::Rest)
     } else {
-        matches!(st.mode, ScrollMode::Momentum { .. } | ScrollMode::Glide { .. } | ScrollMode::Wheel { .. })
+        matches!(st.mode, ScrollMode::Momentum { .. } | ScrollMode::Fling { .. } | ScrollMode::Glide { .. } | ScrollMode::Wheel { .. })
     }
 }
 

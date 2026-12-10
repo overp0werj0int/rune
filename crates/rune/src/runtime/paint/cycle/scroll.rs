@@ -95,7 +95,7 @@ pub(super) struct ScrollStep {
 fn is_scroll_moving(st: &ScrollState, axes_x: bool, axes_y: bool) -> bool {
     (axes_y && matches!(
         st.mode,
-        scroll_mode::ScrollMode::Wheel { .. } | scroll_mode::ScrollMode::Glide { .. } | scroll_mode::ScrollMode::Momentum { .. }
+        scroll_mode::ScrollMode::Wheel { .. } | scroll_mode::ScrollMode::Glide { .. } | scroll_mode::ScrollMode::Momentum { .. } | scroll_mode::ScrollMode::Fling { .. }
     )) || (axes_x && !matches!(st.x.motion, XMotion::Rest))
 }
 
@@ -500,6 +500,14 @@ impl RuntimeCore {
                         if (next_offset - before).abs() > 1e-6 { source_y = Some(crate::ScrollSource::Direct); }
                         if curve.done() || next_offset <= 0.0 || next_offset >= st.max { return Err("motion: a scroll"); }
                         next_mode = next_mode.to_wheel(curve);
+                        y_moving = true;
+                    }
+                    scroll_mode::ScrollMode::Fling { mut fling, .. } => {
+                        let (delta, running) = fling.step(f64::from(step_dt));
+                        next_offset += delta;
+                        if !running || next_offset <= 0.0 || next_offset >= st.max { return Err("motion: a scroll"); }
+                        next_mode = next_mode.to_fling(fling);
+                        if (next_offset - before).abs() > 1e-6 { source_y = Some(crate::ScrollSource::Momentum); }
                         y_moving = true;
                     }
                     scroll_mode::ScrollMode::Momentum { .. } | scroll_mode::ScrollMode::Pinned(_) => return Err("motion: a scroll"),

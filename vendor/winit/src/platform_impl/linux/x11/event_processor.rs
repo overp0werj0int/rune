@@ -1163,6 +1163,7 @@ impl EventProcessor {
                     _ => unreachable!(),
                 },
                 phase: TouchPhase::Moved,
+                time: None,
             },
             8 => WindowEvent::MouseInput { device_id, state, button: MouseButton::Back },
 
@@ -1237,7 +1238,7 @@ impl EventProcessor {
                     ScrollOrientation::Vertical => MouseScrollDelta::LineDelta(0.0, -delta as f32),
                 };
 
-                WindowEvent::MouseWheel { device_id, delta, phase: TouchPhase::Moved }
+                WindowEvent::MouseWheel { device_id, delta, phase: TouchPhase::Moved, time: None }
             } else {
                 WindowEvent::AxisMotion { device_id, axis: i as u32, value: unsafe { *value } }
             };

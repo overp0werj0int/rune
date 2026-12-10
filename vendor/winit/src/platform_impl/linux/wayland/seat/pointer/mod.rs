@@ -179,7 +179,7 @@ impl PointerHandler for WinitState {
                         window_id,
                     );
                 },
-                PointerEventKind::Axis { horizontal, vertical, source, .. } => {
+                PointerEventKind::Axis { time, horizontal, vertical, source } => {
                     // When a companion v8 wl_pointer is active on this seat, it owns all axis
                     // frames (including `axis_value120`); skip the v7 pointer to avoid
                     // double-counting.
@@ -202,6 +202,7 @@ impl PointerHandler for WinitState {
                             stop: vertical.stop,
                         },
                         source,
+                        time: Some(time),
                     };
 
                     if let Some((delta, phase)) = translate_axis_frame(
@@ -211,7 +212,12 @@ impl PointerHandler for WinitState {
                         &mut pointer_data.phase,
                     ) {
                         self.events_sink.push_window_event(
-                            WindowEvent::MouseWheel { device_id, delta, phase },
+                            WindowEvent::MouseWheel {
+                                device_id,
+                                delta,
+                                phase,
+                                time: Some(Duration::from_millis(u64::from(time))),
+                            },
                             window_id,
                         );
                     }

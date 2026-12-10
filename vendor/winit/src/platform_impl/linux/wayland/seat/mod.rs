@@ -9,6 +9,7 @@ use sctk::reexports::client::backend::ObjectId;
 use sctk::reexports::client::protocol::wl_seat::WlSeat;
 use sctk::reexports::client::protocol::wl_touch::WlTouch;
 use sctk::reexports::client::{Connection, Proxy, QueueHandle};
+use sctk::reexports::protocols::wp::pointer_gestures::zv1::client::zwp_pointer_gesture_hold_v1::ZwpPointerGestureHoldV1;
 use sctk::reexports::protocols::wp::pointer_gestures::zv1::client::zwp_pointer_gesture_pinch_v1::ZwpPointerGesturePinchV1;
 use sctk::reexports::protocols::wp::relative_pointer::zv1::client::zwp_relative_pointer_v1::ZwpRelativePointerV1;
 use sctk::reexports::protocols::wp::text_input::zv3::client::zwp_text_input_v3::ZwpTextInputV3;
@@ -26,7 +27,7 @@ mod text_input;
 mod touch;
 
 pub use pointer::axis_value120::HighResAxisState;
-pub use pointer::pointer_gestures::{PinchGestureData, PointerGesturesState};
+pub use pointer::pointer_gestures::{HoldData, PinchGestureData, PointerGesturesState};
 pub use pointer::relative_pointer::RelativePointerState;
 pub use pointer::{
     PointerConstraintsState, PointerWarpState, WinitPointerData, WinitPointerDataExt,
@@ -56,6 +57,9 @@ pub struct WinitSeatState {
 
     /// The relative pointer bound on the seat.
     relative_pointer: Option<ZwpRelativePointerV1>,
+
+    /// The touchpad hold gesture bound on the seat's pointer.
+    hold_gesture: Option<ZwpPointerGestureHoldV1>,
 
     /// The pointer pinch gesture bound on the seat.
     pinch_gesture: Option<ZwpPointerGesturePinchV1>,
@@ -133,6 +137,18 @@ impl SeatHandler for WinitState {
                     )
                 });
 
+                seat_state.hold_gesture = self
+                    .pointer_gestures
+                    .as_ref()
+                    .filter(|manager| manager.version() >= 3)
+                    .map(|manager| {
+                        manager.get_hold_gesture(
+                            themed_pointer.pointer(),
+                            queue_handle,
+                            HoldData::default(),
+                        )
+                    });
+
                 seat_state.pinch_gesture = self.pointer_gestures.as_ref().map(|manager| {
                     manager.get_pinch_gesture(
                         themed_pointer.pointer(),
@@ -186,6 +202,10 @@ impl SeatHandler for WinitState {
                 }
             },
             SeatCapability::Pointer => {
+                if let Some(hold_gesture) = seat_state.hold_gesture.take() {
+                    hold_gesture.destroy();
+                }
+
                 if let Some(pinch_gesture) = seat_state.pinch_gesture.take() {
                     pointer::pointer_gestures::cancel_pinch_gesture(
                         &mut self.events_sink,
@@ -238,6 +258,11 @@ impl SeatHandler for WinitState {
         _queue_handle: &QueueHandle<Self>,
         seat: WlSeat,
     ) {
+        if let Some(hold_gesture) =
+            self.seats.get_mut(&seat.id()).and_then(|seat| seat.hold_gesture.take())
+        {
+            hold_gesture.destroy();
+        }
         if let Some(pinch_gesture) =
             self.seats.get_mut(&seat.id()).and_then(|seat| seat.pinch_gesture.take())
         {

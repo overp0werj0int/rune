@@ -34,6 +34,8 @@ pub(crate) struct ScrollTables {
     pub(in crate::runtime) requests: Requests,
     /// The axis the current wheel or trackpad gesture scrolls (`runtime/scroll/x.rs`).
     pub(super) wheel_lock: scroll_x::WheelLock,
+    /// A trackpad swipe's release, its fling and the boost (`runtime/input/throw.rs`).
+    pub(in crate::runtime) throw: super::super::input::throw::Throw,
     /// Phased trackpad pan and release-velocity state machine (`runtime/scroll/trackpad.rs`).
     trackpad: super::trackpad::State,
     /// Frame-paced edge auto-scroll of viewports under an active in-app drag (`runtime/scroll/drag_edge.rs`).
@@ -70,6 +72,7 @@ impl ScrollTables {
             scrolls: HashMap::default(),
             requests: Default::default(),
             wheel_lock: Default::default(),
+            throw: Default::default(),
             trackpad: super::trackpad::State::Idle,
             drag_edge: Default::default(),
             trackpad_momentum: false,

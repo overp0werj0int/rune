@@ -2,6 +2,7 @@
 
 use std::ops::Deref;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use ahash::AHashMap;
 use sctk::compositor::SurfaceData;
@@ -9,6 +10,7 @@ use sctk::globals::GlobalData;
 use sctk::reexports::client::globals::{BindError, GlobalList};
 use sctk::reexports::client::{delegate_dispatch, Connection, Dispatch, Proxy, QueueHandle};
 use sctk::reexports::protocols::wp::pointer_gestures::zv1::client::{
+    zwp_pointer_gesture_hold_v1::{self, ZwpPointerGestureHoldV1},
     zwp_pointer_gesture_pinch_v1::{self, ZwpPointerGesturePinchV1},
     zwp_pointer_gestures_v1::ZwpPointerGesturesV1,
 };
@@ -262,7 +264,54 @@ impl Dispatch<ZwpPointerGesturePinchV1, PinchGestureData, WinitState> for Pointe
     }
 }
 
+/// The window a hold began over, for its end, which names no surface.
+#[derive(Debug, Default)]
+pub struct HoldData {
+    window: Mutex<Option<WindowId>>,
+}
+
+impl Dispatch<ZwpPointerGestureHoldV1, HoldData, WinitState> for PointerGesturesState {
+    fn event(
+        state: &mut WinitState,
+        _proxy: &ZwpPointerGestureHoldV1,
+        event: <ZwpPointerGestureHoldV1 as Proxy>::Event,
+        data: &HoldData,
+        _conn: &Connection,
+        _qhandle: &QueueHandle<WinitState>,
+    ) {
+        let (window_id, phase, time) = match event {
+            zwp_pointer_gesture_hold_v1::Event::Begin { time, surface, .. } => {
+                let parent = match surface.data::<SurfaceData>() {
+                    Some(surface_data) => surface_data.parent_surface().unwrap_or(&surface),
+                    None => return,
+                };
+                let window_id = wayland::make_wid(parent);
+                if !state.windows.get_mut().contains_key(&window_id) {
+                    return;
+                }
+                *data.window.lock().unwrap() = Some(window_id);
+                (window_id, TouchPhase::Started, time)
+            },
+            zwp_pointer_gesture_hold_v1::Event::End { time, cancelled, .. } => {
+                let Some(window_id) = data.window.lock().unwrap().take() else { return };
+                if !state.windows.get_mut().contains_key(&window_id) {
+                    return;
+                }
+                let phase = if cancelled != 0 { TouchPhase::Cancelled } else { TouchPhase::Ended };
+                (window_id, phase, time)
+            },
+            _ => return,
+        };
+        let device_id = crate::event::DeviceId(crate::platform_impl::DeviceId::Wayland(DeviceId));
+        let time = Some(Duration::from_millis(u64::from(time)));
+        state
+            .events_sink
+            .push_window_event(WindowEvent::HoldGesture { device_id, phase, time }, window_id);
+    }
+}
+
 delegate_dispatch!(WinitState: [ZwpPointerGesturesV1: GlobalData] => PointerGesturesState);
+delegate_dispatch!(WinitState: [ZwpPointerGestureHoldV1: HoldData] => PointerGesturesState);
 delegate_dispatch!(WinitState: [ZwpPointerGesturePinchV1: PinchGestureData] => PointerGesturesState);
 
 #[cfg(test)]

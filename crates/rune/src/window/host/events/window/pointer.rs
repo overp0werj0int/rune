@@ -16,7 +16,7 @@ impl Host {
         true
     }
 
-    pub(super) fn on_wheel(&mut self, delta: winit::event::MouseScrollDelta, phase: winit::event::TouchPhase) {
+    pub(super) fn on_wheel(&mut self, delta: winit::event::MouseScrollDelta, phase: winit::event::TouchPhase, time: Option<f64>) {
         let Some(l) = self.win.as_mut() else { return };
         #[cfg(target_os = "macos")]
         if matches!(delta, winit::event::MouseScrollDelta::PixelDelta(_))
@@ -36,8 +36,15 @@ impl Host {
                 crate::GesturePhase::Moved => return,
             }
         } else {
-            host_events::wheel_step(app.rt_mut(), delta, phase, cancelled, scale, self.mods);
+            host_events::wheel_step_timed(app.rt_mut(), delta, phase, cancelled, time, scale, self.mods);
         }
+        l.request_redraw();
+        let _ = crate::window::frame_hold::step(&mut self.frame_hold, crate::window::FrameHoldEvent::Reset);
+    }
+
+    pub(super) fn on_touchpad_hold(&mut self, time: Option<f64>) {
+        let Some(l) = self.win.as_mut() else { return };
+        self.app.touchpad_hold(time);
         l.request_redraw();
         let _ = crate::window::frame_hold::step(&mut self.frame_hold, crate::window::FrameHoldEvent::Reset);
     }
