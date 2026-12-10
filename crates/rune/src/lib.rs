@@ -393,8 +393,8 @@ pub use text::{
     ColumnPolicy, DecorationLine, DecorationStyle, DynamicIconCache, DynamicIconError,
     DynamicIconId, DynamicIconLimits, FontSmoothing, Icon, IconSource, InlineAlign, InlineBox,
     LineHeightMode, LineLayout, Link, LinkPaint, MiddleFit, MiddleTruncate, OwnedIcon,
-    PositionedText, ScriptTag, SmoothingSupport, Span, SpanBox, SpanFamily, SpanStyle,
-    SubpixelOrder, TextCase, TextColumns, TextDecoration, TextHighlight,
+    ParagraphStyle, PositionedText, ScriptTag, SmoothingSupport, Span, SpanBox, SpanFamily,
+    SpanStyle, SubpixelOrder, TextCase, TextColumns, TextDecoration, TextHighlight,
 };
 pub use theme::Theme;
 pub use time::LocalTime;

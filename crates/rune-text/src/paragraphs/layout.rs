@@ -61,11 +61,12 @@ impl TextSystem {
             return TextLayout::Single(self.layout_for_spec(spec, scale, max_width, align));
         }
         let forced = spec.paragraphs_flow();
+        let styles = spec.paragraph_styles;
         let trimmed_ll = crate::layout::indent::trim_line_layouts(spec.line_layouts);
         let has_custom_code = !spec.code_block.is_default() && spec.blocks.contains(&Block::Code);
         // One paragraph and no pills, as most drafts are: one layout in its own direction
         // (keep an empty field with a non-default LineLayout on ParagraphLayout for blank_start caret).
-        if !spec.by_line && !has_custom_code && !(spec.content.is_empty() && !trimmed_ll.is_empty()) && spec.pills.is_empty() && spec.span_boxes.is_empty() && spec.inline_boxes.is_empty() && spec.line_widgets.is_empty() && !spec.content.contains('\n') {
+        if styles.is_empty() && !spec.by_line && !has_custom_code && !(spec.content.is_empty() && !trimmed_ll.is_empty()) && spec.pills.is_empty() && spec.span_boxes.is_empty() && spec.inline_boxes.is_empty() && spec.line_widgets.is_empty() && !spec.content.contains('\n') {
             let flow = forced.or_else(|| flow_of(spec.content, &[])).unwrap_or(spec.plaintext_flow());
             let shape = spec.shape_key.map(|k| hash::directed(k, flow.base()));
             let single_spans = if effective_proof.is_paint_only() { &[][..] } else { spec.spans };
@@ -77,6 +78,8 @@ impl TextSystem {
         let whole = spec.shape_key.unwrap_or_else(|| spec.fresh_shape_key_with_proof(effective_proof, scale));
         // Lines with no strong character take the element's flow, so it keys the whole too.
         let whole = if forced.unwrap_or(spec.plaintext_flow()) == Flow::Rtl { whole ^ 0x3c6e_f372_fe94_f82b } else { whole };
+        // The space above a paragraph moves those under it, so every style keys the whole.
+        let whole = if styles.is_empty() { whole } else { hash::styles_key(whole, styles) };
         let blocks = spec.blocks;
         let indented = blocks.iter().any(|&b| b != Block::Paragraph).then_some(blocks);
         let pretty = spec.by_line && spec.pretty && !input && max_width.is_some() && !matches!(spec.style.family, Family::Mono | Family::SystemMono);
@@ -140,7 +143,7 @@ impl TextSystem {
         let (layout_spans, layout_disjoint, disjoint_spans) = span::resolve_layout_spans(spec.spans, proof);
         let span_proof = SpanProof::from_resolved(layout_spans.is_empty(), disjoint_spans);
         let trimmed_ll = crate::layout::indent::trim_line_layouts(spec.line_layouts);
-        let no_pills_or_blocks = trimmed_ll.is_empty() && spec.pills.is_empty() && spec.span_boxes.is_empty() && spec.inline_boxes.is_empty() && spec.line_widgets.is_empty() && spec.no_wrap_ranges.is_empty() && spec.span_styles.is_empty() && spec.text_indent == 0.0 && spec.blocks.iter().all(|&b| b == Block::Paragraph);
+        let no_pills_or_blocks = trimmed_ll.is_empty() && spec.paragraph_styles.is_empty() && spec.pills.is_empty() && spec.span_boxes.is_empty() && spec.inline_boxes.is_empty() && spec.line_widgets.is_empty() && spec.no_wrap_ranges.is_empty() && spec.span_styles.is_empty() && spec.text_indent == 0.0 && spec.blocks.iter().all(|&b| b == Block::Paragraph);
         let forced = spec.paragraphs_flow();
         let start_flow = forced.unwrap_or(spec.plaintext_flow());
         let reused = prev.filter(|_| no_pills_or_blocks).and_then(|p| reuse_keys(p, content, &layout_spans, layout_disjoint, style_key, start_flow, &mut self.last_diff));
@@ -244,10 +247,12 @@ impl TextSystem {
             if let Some((line_h, height, w, lines, layout, run)) = wait {
                 waiting += 1;
                 (width, full_width) = (width.max(w), full_width.max(w));
-                paragraphs.push(Paragraph { start: a, end: b, y: y.round() as f32, y_frac: 0.0, height, widths: [w, w], pad, flow, key, isolates, layout, shaped: false, lines, run });
+                paragraphs.push(Paragraph { start: a, end: b, y: y.round() as f32, y_frac: 0.0, height, widths: [w, w], pad, flow, start_x: 0.0, key, isolates, layout, shaped: false, lines, run });
                 for _ in 0..lines { y += f64::from(line_h); }
                 continue;
             }
+            let own = spec.paragraph_styles.get(k).copied().unwrap_or_default();
+            let inset = own.inset(scale, types::shaped(&isolates, own.hung().min(b - a)), types::shaped(&isolates, own.led().min(b - a)));
             let para_indent = if k == 0 { spec.text_indent } else { 0.0 };
             let new_ll = crate::layout::indent::line_layout_at(trimmed_ll, k);
             let para_ll: &[LineLayout] = if new_ll.is_default() { &[] } else { std::slice::from_ref(&new_ll) };
@@ -269,7 +274,7 @@ impl TextSystem {
                 (_, Some(o)) => {
                     let mut l = o.layout.clone();
                     let text = if matches!(spec.hanging_indent, HangingIndent::Chars(_)) { para_text(&isolates) } else { Cow::Borrowed("") };
-                    line_break::rebreak(Rc::make_mut(&mut l), &text, blocks, para_code, para_indent, spec.hanging_indent, para_ll, style.size, scale, max_width, spec.wrap_anywhere, align);
+                    line_break::rebreak(Rc::make_mut(&mut l), &text, blocks, para_code, para_indent, inset, spec.hanging_indent, para_ll, style.size, scale, max_width, spec.wrap_anywhere, align);
                     // Re-broken, in place or as a copy: the lines it draws now are new.
                     self.layout_ids.build(&l);
                     l
@@ -284,7 +289,7 @@ impl TextSystem {
                     let span_styles: Vec<SpanStyle> = span_styles_in(spec.span_styles, a, b, &isolates).collect();
                     let para_dir = if spec.is_byte_order() { TextDir::ByteOrder } else { TextDir::Fixed(flow) };
                     let para_in = TextInput { shape_key: Some(key), blocks, code_block: para_code, text_indent: para_indent, hanging_indent: spec.hanging_indent, line_layouts: para_ll, pills: &pills, span_boxes: &span_boxes, no_wrap_ranges: &no_wrap_ranges, span_styles: &span_styles, element_features: spec.element_features, mono_tab_columns: spec.mono_tab_columns, line_height_mode: spec.line_height_mode, wrap_anywhere: spec.wrap_anywhere, pretty, dir: para_dir, ..TextInput::plain(&text, &spans, style) };
-                    self.layout_input(&para_in, scale, max_width, align, Keep::Owned)
+                    self.layout_input_with_inset(&para_in, inset, scale, max_width, align, Keep::Owned)
                 }
             };
             let para_w_start = w_cursor;
@@ -339,15 +344,17 @@ impl TextSystem {
             }
             // A paragraph kept as it was keeps its measures too: touching 2,000 layouts to read
             // them again costs more than the edit.
+            let line = if inset.line_height > 0.0 { inset.line_height * scale } else { line };
             let (mut height, mut widths) = match (kept, again) {
                 (Some(o), None) => (o.height, o.widths),
                 _ => (if a == b { layout.height().max(line) } else { layout.height() }, [layout.width(), layout.full_width()]),
             };
+            y += f64::from(own.space_px(scale));
             let want_frac = if layout.len() > 1 { (y - y.floor()) as f32 } else { 0.0 };
             let have_frac = match (kept, again) { (Some(o), None) => o.y_frac, _ => 0.0 };
             if (want_frac - have_frac).abs() > 1e-5 || (!reused_exact && !interior_gaps.is_empty()) {
                 let text = if matches!(spec.hanging_indent, HangingIndent::Chars(_)) { para_text(&isolates) } else { Cow::Borrowed("") };
-                line_break::rebreak_at_y_with_gaps(Rc::make_mut(&mut layout), &text, blocks, para_code, para_indent, spec.hanging_indent, para_ll, style.size, scale, max_width, spec.wrap_anywhere, align, f64::from(want_frac), &interior_gaps);
+                line_break::rebreak_at_y_with_gaps(Rc::make_mut(&mut layout), &text, blocks, para_code, para_indent, inset, spec.hanging_indent, para_ll, style.size, scale, max_width, spec.wrap_anywhere, align, f64::from(want_frac), &interior_gaps);
                 self.layout_ids.build(&layout);
                 let base_h = if a == b { layout.height().max(line) } else { layout.height() };
                 (height, widths) = (base_h + total_interior_gap as f32, [layout.width(), layout.full_width()]);
@@ -369,7 +376,8 @@ impl TextSystem {
                 }
             }
             (width, full_width) = (width.max(widths[0]), full_width.max(widths[1]));
-            paragraphs.push(Paragraph { start: a, end: b, y: py, y_frac: want_frac, height, widths, pad, flow, key, isolates, layout, shaped: true, lines: 1, run: false });
+            let start_x = (inset.indent + inset.first).max(0.0);
+            paragraphs.push(Paragraph { start: a, end: b, y: py, y_frac: want_frac, height, widths, pad, flow, start_x, key, isolates, layout, shaped: true, lines: 1, run: false });
             y += f64::from(height);
             if is_last_code && code_vgap > 0.0 {
                 y += code_vgap;

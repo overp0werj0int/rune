@@ -22,6 +22,7 @@ fn layout_with_boxes(
         content,
         spans: &[],
         blocks: &[],
+        paragraph_styles: &[],
         code_block: crate::CodeBlockLayout::DEFAULT,
         pills: &[],
         span_boxes,

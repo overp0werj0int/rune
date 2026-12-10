@@ -33,6 +33,7 @@ mod measure;
 mod measurer;
 #[doc(hidden)]
 pub mod outline;
+mod paragraph_style;
 mod paragraphs;
 mod positioned;
 #[doc(hidden)]
@@ -308,6 +309,8 @@ pub use layout::underline::underline_edges;
 pub use layout::underline::underline_edges_with_end;
 pub use measure::FamiliesGuard;
 pub use measure::FontsGuard;
+pub(crate) use paragraph_style::Inset;
+pub use paragraph_style::ParagraphStyle;
 pub use measure::MiddleFit;
 pub use measure::MiddleTruncate;
 pub use measure::TextInk;

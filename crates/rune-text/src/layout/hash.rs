@@ -206,6 +206,23 @@ pub fn mix_line_height_mode(key: u64, mode: LineHeightMode) -> u64 {
     h.finish()
 }
 
+/// `key` for a layout shaped and broken with a paragraph's `inset`.
+pub(crate) fn inset_key(key: u64, inset: crate::Inset) -> u64 {
+    let mut h = KeyHasher::default();
+    (key, inset.bits()).hash(&mut h);
+    h.finish()
+}
+
+/// `whole` for a by-paragraph text laid out with `styles`.
+pub(crate) fn styles_key(whole: u64, styles: &[crate::ParagraphStyle]) -> u64 {
+    let mut h = KeyHasher::default();
+    whole.hash(&mut h);
+    for s in styles {
+        s.bits().hash(&mut h);
+    }
+    h.finish()
+}
+
 /// Mixes no-wrap byte ranges into a [`shape_key`]. Returns `key` unchanged when
 /// `no_wrap_ranges` is empty, keeping plain text keys bit-identical.
 #[doc(hidden)]

@@ -74,11 +74,21 @@ impl TextSystem {
 
     /// Shapes and breaks `spec` at `scale`, `max_width` and `align`, retaining the result per `keep`.
     pub(crate) fn layout_input(&mut self, spec: &TextInput<'_>, scale: f32, max_width: Option<f32>, align: Alignment, keep: Keep) -> Rc<Layout<Ink>> {
-        self.layout_input_mode(spec, scale, max_width, align, keep, false, true, true)
+        self.layout_input_with_inset(spec, crate::Inset::default(), scale, max_width, align, keep)
+    }
+
+    /// Shapes and breaks `spec` with paragraph `inset` at `scale`, `max_width` and `align`.
+    pub(crate) fn layout_input_with_inset(&mut self, spec: &TextInput<'_>, inset: crate::Inset, scale: f32, max_width: Option<f32>, align: Alignment, keep: Keep) -> Rc<Layout<Ink>> {
+        self.layout_input_mode_with_inset(spec, inset, scale, max_width, align, keep, false, true, true)
     }
 
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn layout_input_mode(&mut self, spec: &TextInput<'_>, scale: f32, max_width: Option<f32>, align: Alignment, keep: Keep, no_wrap_analysis: bool, stamp_id: bool, allow_keyboard_route: bool) -> Rc<Layout<Ink>> {
+        self.layout_input_mode_with_inset(spec, crate::Inset::default(), scale, max_width, align, keep, no_wrap_analysis, stamp_id, allow_keyboard_route)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn layout_input_mode_with_inset(&mut self, spec: &TextInput<'_>, inset: crate::Inset, scale: f32, max_width: Option<f32>, align: Alignment, keep: Keep, no_wrap_analysis: bool, stamp_id: bool, allow_keyboard_route: bool) -> Rc<Layout<Ink>> {
         let byte_order = spec.is_byte_order();
         let (shape, text, spans, blocks, text_indent, hanging_indent, pills, span_boxes, inline_boxes, no_wrap_ranges, span_styles, element_features, style, wrap_anywhere, pretty, base) =
             (spec.shape_key, spec.content, spec.spans, spec.blocks, spec.text_indent, spec.hanging_indent, spec.pills, spec.span_boxes, spec.inline_boxes, spec.no_wrap_ranges, spec.span_styles, spec.element_features, spec.style, spec.wrap_anywhere, spec.pretty, spec.base());
@@ -103,6 +113,7 @@ impl TextSystem {
                 let k = hash::mix_line_height_mode(k, spec.line_height_mode);
                 hash::byte_ordered(hash::directed(k, base), byte_order)
             });
+            let sk = if inset == crate::Inset::default() { sk } else { hash::inset_key(sk, inset) };
             let sk = if fit { sk ^ justify::KEY } else { sk };
             let k = hash::mix_line_layouts(hash::mix_code_block(hash::break_key(sk, max_width, align, has_indented_blocks.then_some(blocks), text_indent, hanging_indent), spec.code_block, has_indented_blocks.then_some(blocks)), spec.line_layouts) ^ if pretty { 0x7072_6574_7479_0001 } else { 0 };
             (sk, k)
@@ -197,8 +208,9 @@ impl TextSystem {
         }
         let indented = has_indented_blocks || !pills.is_empty() || !padded_boxes.is_empty();
         let plain_single = align == Alignment::Start && !fit && !pretty && !indented && inline_boxes.is_empty()
-            && spec.line_layouts.is_empty() && no_wrap.is_empty() && hanging_indent == crate::HangingIndent::None && text_indent == 0.0;
-        let break_lines = |layout: &mut Layout<Ink>| line_break::break_new(layout, text, blocks, spec.code_block, text_indent, hanging_indent, spec.line_layouts, indented, style.size, scale, max_width, wrap_anywhere, pretty, &no_wrap, fit.then_some(-justify::BASE_EM * style.size * scale));
+            && spec.line_layouts.is_empty() && inset.is_flush() && inset.line_height == 0.0
+            && no_wrap.is_empty() && hanging_indent == crate::HangingIndent::None && text_indent == 0.0;
+        let break_lines = |layout: &mut Layout<Ink>| line_break::break_new(layout, text, blocks, spec.code_block, text_indent, inset, hanging_indent, spec.line_layouts, indented, style.size, scale, max_width, wrap_anywhere, pretty, &no_wrap, fit.then_some(-justify::BASE_EM * style.size * scale));
         if cache
             && let Some(prev) = self.shapes.get(&shape_key).copied()
             && let Some(entry) = self.layouts.get_mut(&prev)
@@ -484,7 +496,11 @@ impl TextSystem {
             }
             b.push_default(FontFamily::from(sans));
             b.push_default(StyleProperty::Locale(language));
-            b.push_default(StyleProperty::FontSize(style.size));
+            let own_line = (inset.line_height > 0.0).then_some(inset.line_height);
+            let default_size = own_line
+                .and_then(|_| spans.iter().rev().find(|s| s.start == 0 && s.end as usize >= text.len()).and_then(|s| s.size))
+                .unwrap_or(style.size);
+            b.push_default(StyleProperty::FontSize(default_size));
             b.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight)));
             if style.italic {
                 b.push_default(StyleProperty::FontStyle(FontStyle::Italic));
@@ -508,7 +524,7 @@ impl TextSystem {
                 (None, settings) if !settings.is_empty() => b.push_default(parley::FontVariations::List(std::borrow::Cow::Owned(settings))),
                 _ => {}
             }
-            super::shape_styles::push_default_line_height(&mut b, line_height_mode, line_px, text.len());
+            super::shape_styles::push_default_line_height(&mut b, line_height_mode, own_line.unwrap_or(line_px), text.len());
             b.push_default(StyleProperty::LineBreak(LINE_BREAK));
             if wrap_anywhere {
                 b.push_default(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere));
@@ -554,7 +570,9 @@ impl TextSystem {
                 }
                 if let Some(sz) = s.size {
                     b.push(StyleProperty::FontSize(sz), r.clone());
-                    if line_height_mode == LineHeightMode::Relative {
+                    if let Some(lh) = own_line {
+                        b.push(LineHeight::Absolute(lh), r.clone());
+                    } else if line_height_mode == LineHeightMode::Relative {
                         // CSS's unitless line-height: a span of its own size (inline code, a smaller run) keeps the
                         // paragraph's leading ratio, so its box fits inside the line instead of growing it
                         b.push(LineHeight::FontSizeRelative(rel_ratio), r.clone());

@@ -188,8 +188,10 @@ pub struct Paragraph {
     /// Left indent and right padding in device px for this paragraph's [`Block`].
     pub(super) pad: [f32; 2],
     pub flow: Flow,
+    /// Where it starts with no words, from its start edge: its [`ParagraphStyle`]'s indent.
+    pub(super) start_x: f32,
     /// What its layout depends on but the width: its words, their shaping spans, its pills,
-    /// block and direction, in the field's style.
+    /// block, direction and [`ParagraphStyle`], in the field's style.
     pub(super) key: u64,
     /// Its pills' labels, as bytes from its start, each shaped between FSI and PDI.
     pub(super) isolates: Box<[(u32, u32)]>,
@@ -222,6 +224,7 @@ pub struct Piece<'a> {
     pub index: usize,
     pub shaped: bool,
     pub(super) pad: [f32; 2],
+    pub(super) start_x: f32,
     isolates: &'a [(u32, u32)],
     disjoint_spans: bool,
     pub(super) whole: bool,
@@ -231,15 +234,15 @@ pub struct Piece<'a> {
 
 impl<'a> Piece<'a> {
     pub(crate) fn of_paragraph(k: usize, p: &'a Paragraph, disjoint_spans: bool) -> Piece<'a> {
-        Piece { layout: &p.layout, shared: Some(&p.layout), start: p.start, end: p.end, x: 0.0, y: p.y, height: p.height, flow: p.flow, index: k, shaped: p.shaped, pad: p.pad, isolates: &p.isolates, disjoint_spans, whole: false, line_start: 0, line_end: p.layout.len() }
+        Piece { layout: &p.layout, shared: Some(&p.layout), start: p.start, end: p.end, x: 0.0, y: p.y, height: p.height, flow: p.flow, index: k, shaped: p.shaped, pad: p.pad, start_x: p.start_x, isolates: &p.isolates, disjoint_spans, whole: false, line_start: 0, line_end: p.layout.len() }
     }
 
     pub(crate) fn of_column(k: usize, cl: &'a crate::ColumnLayout, col: &'a crate::ColumnSlice) -> Piece<'a> {
-        Piece { layout: &cl.layout, shared: Some(&cl.layout), start: col.byte_range.start, end: col.byte_range.end, x: col.x, y: col.y_offset, height: col.height, flow: Flow::of_layout(&cl.layout), index: k, shaped: true, pad: [0.0, 0.0], isolates: &[], disjoint_spans: false, whole: true, line_start: col.lines.start, line_end: col.lines.end }
+        Piece { layout: &cl.layout, shared: Some(&cl.layout), start: col.byte_range.start, end: col.byte_range.end, x: col.x, y: col.y_offset, height: col.height, flow: Flow::of_layout(&cl.layout), index: k, shaped: true, pad: [0.0, 0.0], start_x: 0.0, isolates: &[], disjoint_spans: false, whole: true, line_start: col.lines.start, line_end: col.lines.end }
     }
 
     pub(super) fn whole(layout: &'a Layout<Ink>) -> Piece<'a> {
-        Piece { layout, shared: None, start: 0, end: usize::MAX, x: 0.0, y: 0.0, height: layout.height(), flow: Flow::of_layout(layout), index: 0, shaped: true, pad: [0.0, 0.0], isolates: &[], disjoint_spans: false, whole: true, line_start: 0, line_end: layout.len() }
+        Piece { layout, shared: None, start: 0, end: usize::MAX, x: 0.0, y: 0.0, height: layout.height(), flow: Flow::of_layout(layout), index: 0, shaped: true, pad: [0.0, 0.0], start_x: 0.0, isolates: &[], disjoint_spans: false, whole: true, line_start: 0, line_end: layout.len() }
     }
 
     /// Visual line index range owned by this piece inside [`Self::layout`].

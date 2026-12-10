@@ -293,6 +293,8 @@ pub(crate) struct TextRare {
     pub(crate) rings: Vec<(u32, u32, Color, f32)>,
     pub(crate) hanging_indent: crate::text::HangingIndent,
     pub(crate) line_layouts: Vec<crate::text::LineLayout>,
+    /// See [`El::paragraph_styles`](crate::El::paragraph_styles): one per paragraph of `content`.
+    pub(crate) paragraph_styles: Vec<crate::ParagraphStyle>,
     pub(crate) middle_truncate: Option<crate::text::MiddleTruncate>,
     pub(crate) strikes: Vec<(u32, u32, Option<Color>)>,
     pub(crate) double_strikes: Vec<(u32, u32, Option<Color>)>,
@@ -369,6 +371,7 @@ impl Empty for TextRare {
         advance_in: None, caret: None, caret_style: None, selection_style: None,
         uncopied: Vec::new(), rings: Vec::new(),
         hanging_indent: crate::text::HangingIndent::None, line_layouts: Vec::new(),
+        paragraph_styles: Vec::new(),
         middle_truncate: None, strikes: Vec::new(), double_strikes: Vec::new(),
         double_underlines: Vec::new(), overlines: Vec::new(), text_decorations: Vec::new(), span_boxes: Vec::new(),
         no_wrap_ranges: Vec::new(), case_ranges: Vec::new(), concealed: Vec::new(),
@@ -589,6 +592,7 @@ impl TextSpec {
             content,
             spans: &self.spans,
             blocks: &self.cold.blocks,
+            paragraph_styles: &self.cold.paragraph_styles,
             code_block: self.cold.code_block_style.layout(),
             pills: &self.cold.pills,
             span_boxes: &self.cold.span_boxes,
@@ -696,7 +700,7 @@ impl TextSpec {
             && self.cold.inline_boxes.is_empty()
             && self.cold.trailing_last_line.is_none()
             && !self.cold.text_columns.is_active()
-            && (self.by_line || (input && (!self.cold.line_widgets.is_empty() || !self.cold.line_layouts.is_empty())) || matches!(self.dir(), TextDir::Plaintext(_)) || content.contains('\n') || (!self.cold.code_block_style.layout().is_default() && self.cold.blocks.contains(&crate::edit::Block::Code)))
+            && (self.by_line || (input && (!self.cold.line_widgets.is_empty() || !self.cold.line_layouts.is_empty() || !self.cold.paragraph_styles.is_empty())) || matches!(self.dir(), TextDir::Plaintext(_)) || content.contains('\n') || (!self.cold.code_block_style.layout().is_default() && self.cold.blocks.contains(&crate::edit::Block::Code)))
     }
 }
 
@@ -708,7 +712,7 @@ impl TextRare {
     pub(crate) fn retained_bytes(&self) -> usize {
         let mut bytes = std::mem::size_of::<Self>()
             + vec_cap_bytes(&self.links) + vec_cap_bytes(&self.helps) + vec_cap_bytes(&self.uncopied) + vec_cap_bytes(&self.rings)
-            + vec_cap_bytes(&self.line_layouts) + vec_cap_bytes(&self.strikes) + vec_cap_bytes(&self.double_strikes)
+            + vec_cap_bytes(&self.line_layouts) + vec_cap_bytes(&self.paragraph_styles) + vec_cap_bytes(&self.strikes) + vec_cap_bytes(&self.double_strikes)
             + vec_cap_bytes(&self.double_underlines) + vec_cap_bytes(&self.overlines) + vec_cap_bytes(&self.text_decorations)
             + vec_cap_bytes(&self.span_boxes) + vec_cap_bytes(&self.no_wrap_ranges) + vec_cap_bytes(&self.case_ranges)
             + vec_cap_bytes(&self.concealed) + vec_cap_bytes(&self.replacements) + vec_cap_bytes(&self.source_uncopied)

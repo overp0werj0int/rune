@@ -540,6 +540,7 @@ impl TextSpec {
             if let Some(rare) = cold.rare.get_mut_if_some() {
                 rare.hanging_indent = crate::text::HangingIndent::None;
                 rare.line_layouts.clear();
+                rare.paragraph_styles.clear();
                 rare.line_height_mode = crate::text::LineHeightMode::Relative;
             }
         }

@@ -236,7 +236,7 @@ impl TextSystem {
                 let para_indent = if k == 0 { laid.text_indent } else { 0.0 };
                 let words = &lazy.content[p.start..p.end];
                 let para_ll = laid.line_layouts.get(k).map_or(&[][..], std::slice::from_ref);
-                line_break::rebreak_at_y(Rc::make_mut(&mut p.layout), words, &[], crate::CodeBlockLayout::DEFAULT, para_indent, laid.hanging_indent, para_ll, lazy.style.size, lazy.scale, laid.max_width, lazy.wrap_anywhere, laid.align, f64::from(want_frac));
+                line_break::rebreak_at_y(Rc::make_mut(&mut p.layout), words, &[], crate::CodeBlockLayout::DEFAULT, para_indent, crate::Inset::default(), laid.hanging_indent, para_ll, lazy.style.size, lazy.scale, laid.max_width, lazy.wrap_anywhere, laid.align, f64::from(want_frac));
                 self.layout_ids.build(&p.layout);
                 (p.height, p.widths) = (p.layout.height(), [p.layout.width(), p.layout.full_width()]);
             }
@@ -297,7 +297,7 @@ fn split_run(lazy: &Lazy, max_width: Option<f32>, paragraphs: &[Paragraph], k: u
                 run = None;
                 let key = keying::run_key(&lazy.content, start, e, lazy.style_key, flow, lines, &lazy.spans, lazy.disjoint_spans);
                 let height = (f64::from(lines) * f64::from(h)) as f32;
-                out.push(Paragraph { start, end: e, y: y.round() as f32, y_frac: 0.0, height, widths: [widest, widest], pad: [0.0, 0.0], flow, key, isolates: Box::default(), layout: r.layout.clone(), shaped: false, lines, run: true });
+                out.push(Paragraph { start, end: e, y: y.round() as f32, y_frac: 0.0, height, widths: [widest, widest], pad: [0.0, 0.0], flow, start_x: 0.0, key, isolates: Box::default(), layout: r.layout.clone(), shaped: false, lines, run: true });
                 y += f64::from(height);
             }
             continue;
@@ -306,7 +306,7 @@ fn split_run(lazy: &Lazy, max_width: Option<f32>, paragraphs: &[Paragraph], k: u
         (words, lazy.style_key, flow == Flow::Rtl, Block::Paragraph).hash(&mut hs);
         keying::hash_layout_spans(&lazy.spans, s, e, &[], lazy.disjoint_spans, &mut hs);
         let (height, w) = lazy.ascii.one_line(words, max_width, 0.0, true).unwrap_or((h, 0.0));
-        out.push(Paragraph { start: s, end: e, y: y.round() as f32, y_frac: 0.0, height, widths: [w, w], pad: [0.0, 0.0], flow, key: hs.finish(), isolates: Box::default(), layout: r.layout.clone(), shaped: false, lines: 1, run: false });
+        out.push(Paragraph { start: s, end: e, y: y.round() as f32, y_frac: 0.0, height, widths: [w, w], pad: [0.0, 0.0], flow, start_x: 0.0, key: hs.finish(), isolates: Box::default(), layout: r.layout.clone(), shaped: false, lines: 1, run: false });
         y += f64::from(height);
     }
     out

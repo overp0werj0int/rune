@@ -146,6 +146,9 @@ pub(super) fn key_paragraphs(spec: &TextInput<'_>, layout_spans: &[Span], style_
         let blk = spec.blocks.get(k).copied().unwrap_or(Block::Paragraph);
         let mut h = hash::KeyHasher::default();
         (words, style_key, flow == Flow::Rtl, blk).hash(&mut h);
+        if let Some(s) = spec.paragraph_styles.get(k) {
+            s.layout_bits().hash(&mut h);
+        }
         if blk == Block::Code && !spec.code_block.is_default() {
             let digits = if spec.code_block.line_numbers { crate::code_run_digits(spec.blocks, k) } else { 0 };
             (spec.code_block.pad_x_bits(), spec.code_block.line_numbers, digits).hash(&mut h);

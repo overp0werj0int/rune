@@ -174,8 +174,8 @@ impl<'a> TextFlow<'a> {
             TextFlow::Single(_) | TextFlow::Columns(_) | TextFlow::Custom(_) => 0.0,
         };
         match (p.flow, self) {
-            (Flow::Rtl, TextFlow::Paragraphs(pl)) => (pl.max_width.unwrap_or(pl.width) - p.pad[1] - indent - size).max(p.pad[0]),
-            _ => p.pad[0] + indent,
+            (Flow::Rtl, TextFlow::Paragraphs(pl)) => (pl.max_width.unwrap_or(pl.width) - p.pad[1] - p.start_x - indent - size).max(p.pad[0]),
+            _ => p.pad[0] + p.start_x + indent,
         }
     }
 

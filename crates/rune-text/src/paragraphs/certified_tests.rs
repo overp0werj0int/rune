@@ -16,6 +16,7 @@ fn by_line_input<'a>(content: &'a str, spans: &'a [Span], style: TextStyle) -> T
         content,
         spans,
         blocks: &[],
+        paragraph_styles: &[],
         code_block: crate::CodeBlockLayout::DEFAULT,
         pills: &[],
         span_boxes: &[],
