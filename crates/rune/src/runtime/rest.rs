@@ -604,6 +604,10 @@ impl RuntimeCore {
     /// overlay rests (`window::rest`). Callers resting an unseen/hidden surface call
     /// [`Self::drop_images`] first so retained `Pixels` references and CPU image atlas pages go too.
     pub(crate) fn rest(&mut self) {
+        self.rest_with(false);
+    }
+
+    pub(crate) fn rest_with(&mut self, all: bool) {
         self.prune_path_ids();
         self.tree.rest(true, !self.commit.memo.is_empty());
         self.commit.rest();
@@ -618,7 +622,7 @@ impl RuntimeCore {
                     .filter_map(|(_, n)| n.text_layout()),
             );
         }
-        self.text.rest();
+        self.text.rest_with(all);
         self.images.rest();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(rewind) = self.motion.rewind() {

@@ -37,7 +37,7 @@ pub(in crate::window) fn give_back_app(app: &mut dyn WindowApp, all: bool, launc
     if all && !launcher {
         app.rt_mut().drop_images();
     }
-    app.rt_mut().rest();
+    app.rt_mut().rest_with(all);
     let stale = app.run_on_rest();
     !all && stale
 }

@@ -89,7 +89,7 @@ pub(crate) fn rest() {
         if let Ok(mut slot) = cell.try_borrow_mut()
             && let Some(m) = slot.as_mut()
         {
-            m.text.rest();
+            m.text.rest_with(true);
         }
     }).ok();
 }

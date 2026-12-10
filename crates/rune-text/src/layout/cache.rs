@@ -458,6 +458,49 @@ fn evict_to<T>(cache: &mut Cache<T>, g: u32, budget: usize) {
     });
 }
 
+/// [`evict_to`] for by-paragraph fields' layouts, except that of the texts it would drop, the one
+/// used last keeps its layouts at every width, whatever their size: a long field shown again after
+/// another screen (a note's editor after its preview) finds its paragraphs laid out rather than
+/// shaping them all again. One text is kept so, until another that doesn't fit goes stale after it.
+fn evict_fields(cache: &mut Cache<Rc<crate::ParagraphLayout>>, g: u32, budget: usize) {
+    if cache.total_bytes() <= budget as u64 {
+        return;
+    }
+    let stale = |used: u32| g.wrapping_sub(used) >= 2;
+    let total: usize = cache.values().filter(|e| stale(e.used)).map(|e| e.cost as usize).sum();
+    if total <= budget {
+        return;
+    }
+    let mut ages: Vec<(u32, usize)> = cache
+        .values()
+        .filter(|e| stale(e.used))
+        .map(|e| (g.wrapping_sub(e.used), e.cost as usize))
+        .collect();
+    ages.sort_unstable_by_key(|a| a.0);
+    let (mut younger, mut kept, mut cutoff) = (0, 0, u32::MAX);
+    for (i, &(age, cost)) in ages.iter().enumerate() {
+        if i > 0 && ages[i - 1].0 != age { younger = kept; }
+        kept += cost;
+        if kept > budget {
+            cutoff = age;
+            break;
+        }
+    }
+    let mut room = budget - younger;
+    let mut keep_keys = std::collections::HashSet::new();
+    let mut last: Option<(u32, u64)> = None;
+    for (&k, e) in cache.iter() {
+        let (age, cost) = (g.wrapping_sub(e.used), e.cost as usize);
+        if age < cutoff || (age == cutoff && cost <= room && { room -= cost; true }) {
+            keep_keys.insert(k);
+        } else if last.is_none_or(|(best_age, _)| age < best_age) {
+            last = Some((age, e.shape));
+        }
+    }
+    let last_shape = last.map(|(_, shape)| shape);
+    cache.retain(|k, e| keep_keys.contains(k) || last_shape.is_some_and(|s| e.shape == s));
+}
+
 impl TextSystem {
     /// Marks the layouts of `shape` as replaced by an edit of its text, as typing or streaming
     /// makes. Unless this commit used them, they go when it ends, rather than each edit's copy
@@ -489,7 +532,7 @@ impl TextSystem {
             self.superseded.clear();
         }
         evict_to(&mut self.layouts, g, STALE_BYTES);
-        evict_to(&mut self.paragraphs, g, STALE_PARAGRAPH_BYTES);
+        evict_fields(&mut self.paragraphs, g, STALE_PARAGRAPH_BYTES);
         self.last_paragraphs = None;
         self.last_diff = None;
         self.line_scan = None;
@@ -529,7 +572,15 @@ impl TextSystem {
 
     #[doc(hidden)]
     pub fn rest(&mut self) {
-        self.trim_caches(false);
+        self.rest_with(false);
+    }
+
+    /// Like [`Self::rest`], except that while the window still shows (`all` false) the
+    /// by-paragraph field shown last keeps its layouts; when `all` is true every stale paragraph
+    /// layout is evicted too.
+    #[doc(hidden)]
+    pub fn rest_with(&mut self, all: bool) {
+        self.trim_caches(false, all);
     }
 
     /// Periodic soft trim during sustained continuous drawing (`RestEffect::TrimUnused`): drops
@@ -538,10 +589,10 @@ impl TextSystem {
     /// layout scratch, drops orphaned glyph runs, and trims this thread's fallback measurer.
     #[doc(hidden)]
     pub fn trim_unused(&mut self) {
-        self.trim_caches(true);
+        self.trim_caches(true, false);
     }
 
-    fn trim_caches(&mut self, keep_held: bool) {
+    fn trim_caches(&mut self, keep_held: bool, all: bool) {
         fn shrink_map<K: Eq + std::hash::Hash, V, S: std::hash::BuildHasher>(m: &mut std::collections::HashMap<K, V, S>, floor: usize) {
             let cap = (m.len().saturating_mul(2)).max(floor);
             if m.capacity() > cap {
@@ -558,7 +609,21 @@ impl TextSystem {
             // `end_commit` moved the generation on after the last commit.
             let g = self.generation.wrapping_sub(1);
             self.layouts.retain(|_, e| e.used == g || (keep_held && Rc::strong_count(&e.value) > 1));
-            self.paragraphs.retain(|_, e| e.used == g || (keep_held && Rc::strong_count(&e.value) > 1));
+            if all {
+                self.paragraphs.retain(|_, e| e.used == g || (keep_held && Rc::strong_count(&e.value) > 1));
+            } else {
+                let last = self
+                    .paragraphs
+                    .values()
+                    .filter(|e| e.used != g && !(keep_held && Rc::strong_count(&e.value) > 1))
+                    .min_by_key(|e| g.wrapping_sub(e.used))
+                    .map(|e| e.shape);
+                self.paragraphs.retain(|_, e| {
+                    e.used == g
+                        || (keep_held && Rc::strong_count(&e.value) > 1)
+                        || last.is_some_and(|s| e.shape == s)
+                });
+            }
             self.elisions.retain(|_, e| e.used == g || (keep_held && Rc::strong_count(&e.value.layout) > 1));
             self.runs.retain(|_, e| e.used == g || (keep_held && Rc::strong_count(&e.value) > 1));
         }

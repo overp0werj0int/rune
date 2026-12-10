@@ -453,7 +453,7 @@ impl OverlayCore {
         if self.release == Release::Now {
             self.rest = crate::window::Rest::Rested;
             app.rt_mut().drop_images();
-            app.rt_mut().rest();
+            app.rt_mut().rest_with(true);
         } else {
             self.rest_step(app, crate::window::RestEvent::Unseen, crate::time::now());
             app.rt_mut().drop_images();
@@ -492,7 +492,7 @@ impl OverlayCore {
         if all {
             app.rt_mut().drop_images();
         }
-        app.rt_mut().rest();
+        app.rt_mut().rest_with(all);
         if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
             self.retire.give_back(gpu, renderer, app.rt_mut(), all, now);
         }
