@@ -80,9 +80,12 @@ pub(in crate::runtime) struct ActiveModal {
 
 /// Active modal layer(s) and the combined reachability mask while any modal shows.
 /// Layers are ordered outermost-first; the last entry is the topmost active modal.
+/// `kept`: the subtrees outside a whole-window modal that the pointer alone still reaches
+/// (`El::modal_keeps`).
 pub(in crate::runtime) struct ModalScope {
     pub(in crate::runtime) layers: Vec<ActiveModal>,
     pub(in crate::runtime) members: Vec<bool>,
+    pub(in crate::runtime) kept: Vec<bool>,
     pub(in crate::runtime) has_window_modal: bool,
     /// `TreeState::nodes_gen` when this scope was built; mismatch falls back to full scan.
     pub(in crate::runtime) nodes_gen: u64,
@@ -605,7 +608,22 @@ impl ModalScope {
                 geom_cache: std::cell::RefCell::new(ModalGeomCache::default()),
             });
         }
-        Some(Self { layers, members, has_window_modal, nodes_gen })
+        let mut kept = Vec::new();
+        if let Some(w) = window_modal
+            && let Some(keeps) = nodes[w].handlers.get().and_then(|h| h.modal.as_ref()).map(|m| &m.keeps)
+            && !keeps.is_empty()
+        {
+            kept.resize(nodes.len(), false);
+            for (i, n) in nodes.iter().enumerate() {
+                kept[i] = !members[i]
+                    && !n.hidden
+                    && !is_exiting(i)
+                    && !is_unmounted(i)
+                    && (n.key.as_deref().is_some_and(|k| keeps.iter().any(|w| w == k))
+                        || n.parent().is_some_and(|p| kept[p]));
+            }
+        }
+        Some(Self { layers, members, kept, has_window_modal, nodes_gen })
     }
 }
 

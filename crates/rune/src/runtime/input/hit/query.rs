@@ -461,6 +461,11 @@ impl RuntimeCore {
                 return None;
             }
             let Some(host) = layer.host else {
+                if !scope.kept.is_empty()
+                    && self.top_hit_where(x, y, |j| scope.kept.get(j).copied().unwrap_or(false)).is_some()
+                {
+                    return None;
+                }
                 return Some(layer.index);
             };
             // A live element painted above `host` (neither inside `host` nor an ancestor behind

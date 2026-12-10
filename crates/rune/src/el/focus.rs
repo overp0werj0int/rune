@@ -161,6 +161,8 @@ pub(crate) struct ModalSpec {
     pub wheel_outside: bool,
     pub secondary_repost: Option<bool>,
     pub scope: Option<String>,
+    /// Keys of elements outside the modal that the pointer still reaches (`El::modal_keeps`).
+    pub keeps: Rc<[String]>,
 }
 
 fn chain_key_bubble<S: 'static>(

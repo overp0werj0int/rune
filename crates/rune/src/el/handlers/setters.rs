@@ -389,6 +389,7 @@ impl El {
             secondary_repost: None,
             scope: None,
             dismiss: Some(dismiss.0),
+            keeps: Rc::new([]),
         });
         self
     }

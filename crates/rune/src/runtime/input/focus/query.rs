@@ -50,10 +50,20 @@ impl focus_machine::KeyboardState {
         self.modal_scope.as_ref().is_none_or(|m| m.members.get(i).copied().unwrap_or(false))
     }
 
-    /// Input may reach node `i`: it's outside any `El::inert` subtree and not behind a modal.
+    /// Node `i` is inside the open modal's scope or a subtree it keeps live to the pointer.
+    #[inline]
+    pub(in crate::runtime) fn modal_pointer_member(&self, i: usize) -> bool {
+        self.modal_scope.as_ref().is_none_or(|m| {
+            m.members.get(i).copied().unwrap_or(false) || m.kept.get(i).copied().unwrap_or(false)
+        })
+    }
+
+    /// Input may reach node `i`: it's outside any `El::inert` subtree and not behind a modal,
+    /// or in a subtree the modal keeps live to the pointer. Keyboard focus also needs
+    /// `modal_member`.
     #[inline]
     pub(in crate::runtime) fn allowed(&self, nodes: &[Node], i: usize) -> bool {
-        nodes.get(i).is_some_and(|n| !n.inert) && self.modal_member(i)
+        nodes.get(i).is_some_and(|n| !n.inert) && self.modal_pointer_member(i)
     }
 }
 
@@ -208,6 +218,7 @@ impl RuntimeCore {
     pub(crate) fn can_focus(&self, i: usize) -> bool {
         self.locally_focusable(&self.tree.nodes[i])
             && self.reachable(i)
+            && self.modal_member(i)
             && !ancestor_disabled(&self.tree.nodes, i)
     }
 

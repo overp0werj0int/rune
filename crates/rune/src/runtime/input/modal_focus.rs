@@ -261,7 +261,7 @@ impl RuntimeCore {
                     cb_dirty |= self.modal_step(app, ModalEvent::FocusOutside { path: path.to_string() });
                 }
             } else if !scoped {
-                if !self.focused_index().is_some_and(|j| self.allowed(j)) {
+                if !self.focused_index().is_some_and(|j| self.allowed(j) && self.modal_member(j)) {
                     cb_dirty |= self.modal_step(app, ModalEvent::FocusOutside { path: path.to_string() });
                 }
             } else {
