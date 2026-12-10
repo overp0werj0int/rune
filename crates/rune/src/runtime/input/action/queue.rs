@@ -92,6 +92,7 @@ impl RuntimeCore {
             | Action::EdgeDrag(p, _)
             | Action::Focus(p, ..)
             | Action::FieldMenu(p, ..)
+            | Action::FieldCaret(p, ..)
             | Action::A11y(p, _) => self.path_local_only(p),
             Action::GestureArena(ev) => self.path_local_only(&ev.path),
             Action::HandleDrag(..) => self.focused_input_local_only(),
@@ -205,6 +206,7 @@ impl Action {
             | Action::UserPresence(..)
             | Action::Focus(..)
             | Action::FieldMenu(..)
+            | Action::FieldCaret(..)
             | Action::HandleDrag(..)
             | Action::Blur
             | Action::A11y(..) => true,
@@ -412,6 +414,7 @@ pub(super) fn handler_name(action: &Action) -> &'static str {
         Action::FrameLanded(_) => "an `on_frame_landed` callback",
         Action::SubtreeCapture(..) => "a `capture_subtree` callback",
         Action::FieldMenu(..) => "a field menu",
+        Action::FieldCaret(..) => "a field caret",
         Action::HandleDrag(..) => "a selection handle drag",
         Action::A11y(..) => "an accessibility action",
         Action::WindowFocus(_) | Action::DrawnLayout(..) | Action::Visible(..) | Action::Intersection(..) | Action::Layout(..) | Action::ScreenLayout(..)

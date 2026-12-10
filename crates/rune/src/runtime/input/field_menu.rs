@@ -173,34 +173,34 @@ impl RuntimeCore {
         Some((menu, FieldMenu { path, word, suggestions, toggle, languages, custom_pick }))
     }
 
-    pub(in crate::runtime) fn field_menu(&mut self, app: &mut dyn AppDriver, path: String, at: (f32, f32), hit_at: Option<(f32, f32)>, one: &mut Tx) -> bool {
-        let Some(i) = self.live(&path) else { return false };
-        if self.node_disabled(i) { return false; }
-        let field_key = self.tree.nodes[i].key.clone();
-        let Some(input) = self.tree.nodes[i].input.as_deref() else { return false };
-        if let (Some(f), Some((hx, hy))) = (input.on_pill_secondary.clone(), hit_at)
-            && let Some(pill_id) = self.input_pill_at(i, hx, hy)
-            && f(app.states(), &pill_id, crate::PointerPress { x: at.0, y: at.1 }, one)
-        {
-            return true;
-        }
+    /// Focuses field `i` for its menu and, for a press at window point `hit_at`, places the caret:
+    /// a press in the selection keeps it for Cut and Copy. Elsewhere it moves the caret there,
+    /// selecting a misspelled word when `spell` is set, or the hit word when `select_word` is set.
+    /// Returns `None` if the field's edit lens declines; otherwise `(focus_changed, changed_sel, hit_offset)`.
+    fn press_caret(
+        &mut self,
+        app: &mut dyn AppDriver,
+        i: usize,
+        hit_at: Option<(f32, f32)>,
+        spell: bool,
+        select_word: bool,
+        one: &mut Tx,
+    ) -> Option<(bool, bool, Option<usize>)> {
+        let path = self.tree.nodes[i].path.to_string();
+        let input = self.tree.nodes[i].input.as_deref()?;
+        let access = input.access.clone()?;
         let selection_change = input.selection_change.clone();
-        let Some(access) = input.access.clone() else { return false };
-        let has_custom_menu = !input.field_menu_disabled && input.field_menu.is_some();
-        let (single, secure) = (input.single_line, input.edit.is_secure());
-        let read_only = self.is_node_read_only(i);
-        let spell = input.spellcheck && !secure && !read_only;
+        let single = input.single_line;
         let layout = self.tree.nodes[i].text_layout().cloned();
         let point = hit_at.and_then(|(x, y)| self.input_text_point(i, x, y));
         let s = self.env.scale;
-        let select_word = self.host.text_menus;
-        if access(app.states()).is_none() { return false; }
+        if access(app.states()).is_none() { return None; }
         let focus_changed = self.kbd.focus.path() != Some(path.as_str());
         if focus_changed {
-            self.set_focus(app, Some(path.clone()), false);
+            self.set_focus(app, Some(path), false);
         }
         let (changed_sel, hit_offset) = {
-            let Some(e) = access(app.states()) else { return false };
+            let e = access(app.states())?;
             e.set_single_line(single);
             let before = (e.anchor, e.focus);
             let mut hit_offset = None;
@@ -234,6 +234,37 @@ impl RuntimeCore {
         if changed_sel && let Some(selection_change) = selection_change {
             selection_change(app.states(), one);
         }
+        Some((focus_changed, changed_sel, hit_offset))
+    }
+
+    /// A secondary press on a field whose own `on_secondary_press` draws its menu: the caret
+    /// goes where its field menu would put it, before the app's handler runs.
+    pub(in crate::runtime) fn field_caret(&mut self, app: &mut dyn AppDriver, path: String, hit_at: (f32, f32), one: &mut Tx) -> bool {
+        let Some(i) = self.live(&path) else { return false };
+        if self.node_disabled(i) { return false; }
+        self.press_caret(app, i, Some(hit_at), false, false, one).is_some()
+    }
+
+    pub(in crate::runtime) fn field_menu(&mut self, app: &mut dyn AppDriver, path: String, at: (f32, f32), hit_at: Option<(f32, f32)>, one: &mut Tx) -> bool {
+        let Some(i) = self.live(&path) else { return false };
+        if self.node_disabled(i) { return false; }
+        let field_key = self.tree.nodes[i].key.clone();
+        let Some(input) = self.tree.nodes[i].input.as_deref() else { return false };
+        if let (Some(f), Some((hx, hy))) = (input.on_pill_secondary.clone(), hit_at)
+            && let Some(pill_id) = self.input_pill_at(i, hx, hy)
+            && f(app.states(), &pill_id, crate::PointerPress { x: at.0, y: at.1 }, one)
+        {
+            return true;
+        }
+        if input.access.is_none() { return false; }
+        let has_custom_menu = !input.field_menu_disabled && input.field_menu.is_some();
+        let secure = input.edit.is_secure();
+        let read_only = self.is_node_read_only(i);
+        let spell = input.spellcheck && !secure && !read_only;
+        let select_word = self.host.text_menus;
+        let Some((focus_changed, changed_sel, hit_offset)) = self.press_caret(app, i, hit_at, spell, select_word, one) else {
+            return false;
+        };
         let Some((menu, field)) = self.build_field_menu(app, i, path.clone(), at, hit_offset) else {
             if focus_changed || changed_sel || has_custom_menu {
                 if self.host.text_menus && changed_sel {

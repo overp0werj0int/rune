@@ -131,6 +131,9 @@ pub(in crate::runtime) enum Action {
     FieldMenu(String, (f32, f32), Option<(f32, f32)>),
     /// A native touch selection handle drag step queued by edge scroll for a focused text field.
     HandleDrag(f32, f32),
+    /// A secondary press on a text field that draws its own menu: the field, and the window point
+    /// of the press, so the caret moves there first.
+    FieldCaret(String, (f32, f32)),
     Blur,
     /// What assistive technology asked of an element (`a11y/actions.rs`).
     A11y(String, crate::a11y::actions::A11yAct),
@@ -579,6 +582,7 @@ impl RuntimeCore {
             Action::Focus(path, x, y) => self.focus_input(app, path, x, y, one),
             Action::FieldMenu(path, at, local) => self.field_menu(app, path, at, local, one),
             Action::HandleDrag(x, y) => self.drag_field_handle_view(app, x, y),
+            Action::FieldCaret(path, hit_at) => self.field_caret(app, path, hit_at, one),
             Action::Blur => {
                 if self.kbd.focus.path().is_none() { return false; }
                 self.set_focus(app, None, self.kbd.focus.keyboard());
@@ -602,7 +606,7 @@ fn reads_text_layout(action: &Action) -> bool {
         },
         Action::Physical(_, Some(fb), _) if fb.has_commands() => true,
         Action::EditCommands(_) => true,
-        Action::Press(..) | Action::DoublePress(..) | Action::MiddlePress(..) | Action::SecondaryPress(..) | Action::SecondaryRepost { .. } | Action::LongPress(..) | Action::LongPressDrag(..) | Action::Drag(..) | Action::DragStart(..) => true,
+        Action::Press(..) | Action::DoublePress(..) | Action::MiddlePress(..) | Action::SecondaryPress(..) | Action::SecondaryRepost { .. } | Action::FieldCaret(..) | Action::LongPress(..) | Action::LongPressDrag(..) | Action::Drag(..) | Action::DragStart(..) => true,
         _ => false,
     }
 }
