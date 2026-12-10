@@ -487,6 +487,10 @@ impl Gpu {
         super::ensure_host_services();
         let pipelines = super::pipelines::cache::DevicePipelineGuard::register(&adapter, &device);
         let callbacks = GpuCallbacks::new(&device, draws_surfaces, &pipelines);
+        if draws_surfaces && !cfg!(test) {
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::gpu::pick::warn_software(&info);
+        }
         let removal = rune_gpu::health::Removal::watch(&device);
         let lease = crate::compose::Lease::new(&device, &queue);
         Gpu {
