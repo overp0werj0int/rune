@@ -376,11 +376,17 @@ fn display_server_device() -> Option<crate::gpu::pick::CompositorDevice> {
                 if !direct_vulkan::has_vulkan_hal(&compliant) {
                     return compliant;
                 }
-                if !rune_core::task::block_on(compliant.enumerate_adapters(rune_gpu::Backends::VULKAN)).is_empty() {
+                if rune_core::task::block_on(compliant.enumerate_adapters(rune_gpu::Backends::VULKAN))
+                    .iter()
+                    .any(|a| !rune_gpu::pick::is_software_info(&a.get_info()))
+                {
                     return compliant;
                 }
                 let noncompliant = rune_gpu::Instance::new(make_descriptor(true));
-                if !rune_core::task::block_on(noncompliant.enumerate_adapters(rune_gpu::Backends::VULKAN)).is_empty() {
+                if rune_core::task::block_on(noncompliant.enumerate_adapters(rune_gpu::Backends::VULKAN))
+                    .iter()
+                    .any(|a| !rune_gpu::pick::is_software_info(&a.get_info()))
+                {
                     return noncompliant;
                 }
                 compliant

@@ -567,7 +567,11 @@ impl Gpu {
                 || {
                     Self::select_wgpu_instance(
                         |allow_noncompliant| rune_gpu::Instance::new(Self::instance_descriptor(backends, allow_noncompliant)),
-                        |instance| !rune_core::task::block_on(instance.enumerate_adapters(probe)).is_empty(),
+                        |instance| {
+                            rune_core::task::block_on(instance.enumerate_adapters(probe))
+                                .iter()
+                                .any(|a| !rune_gpu::pick::is_software_info(&a.get_info()))
+                        },
                     )
                 },
             )
