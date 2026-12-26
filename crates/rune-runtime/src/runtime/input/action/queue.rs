@@ -123,6 +123,7 @@ impl RuntimeCore {
             | Action::SecondaryPress(p, ..)
             | Action::Focus(p, ..)
             | Action::FieldMenu(p, ..)
+            | Action::FieldCaret(p, ..)
             | Action::A11y(p, _) => self.path_local_only(p),
             Action::PressingChange(p, _, id) => {
                 self.path_local_only(self.pointer.pressing_path_for(*id).unwrap_or(p.as_str()))
@@ -268,6 +269,7 @@ impl Action {
             | Action::UserPresence(..)
             | Action::Focus(..)
             | Action::FieldMenu(..)
+            | Action::FieldCaret(..)
             | Action::HandleDrag(..)
             | Action::TextDrag(..)
             | Action::Blur
@@ -683,6 +685,7 @@ impl IntoIterator for ActionQueue {
         Action::FrameLanded(_) => "an `on_frame_landed` callback",
         Action::SubtreeCapture(..) => "a `capture_subtree` callback",
         Action::FieldMenu(..) => "a field menu",
+        Action::FieldCaret(..) => "a field menu caret",
         Action::HandleDrag(..) => "a selection handle drag",
         Action::TextDrag(..) => "a text selection drag",
         Action::A11y(..) => "an accessibility action",

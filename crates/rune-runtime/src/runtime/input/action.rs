@@ -194,6 +194,9 @@ use queue::{handler_name_for, stall_path};
     /// A text field's menu: the field, the window point it opens at, the window point where a
     /// press asked for it (none from the keyboard), and whether it came from a touch long-press.
     FieldMenu(String, (f32, f32), Option<(f32, f32)>, bool),
+    /// A secondary press on a text field that draws its own menu: the field, and the window point
+    /// of the press, so the caret moves there first.
+    FieldCaret(String, (f32, f32)),
     /// A native touch selection handle drag step queued by edge scroll for a focused text field.
     HandleDrag(f32, f32),
     /// An in-window text selection drag-and-drop commit (same-field or cross-field move/copy).
@@ -529,12 +532,14 @@ fn reads_text_layout(action: &Action) -> bool {
         Action::EditCommands(_)
         | Action::Focus(..)
         | Action::FieldMenu(..)
+        | Action::FieldCaret(..)
         | Action::HandleDrag(..)
         | Action::Press(..)
         | Action::DoublePress(..)
         | Action::MiddlePress(..)
         | Action::ModifiedPress(..)
         | Action::SecondaryPress(..)
+        | Action::SecondaryRepost { .. }
         | Action::LongPress(..)
         | Action::LongPressDrag(..)
         | Action::Drag(..)

@@ -36,6 +36,7 @@ impl RuntimeCore {
                 | Action::DragStart(_) | Action::DragEnd(..) | Action::Wheel(_)
                 | Action::WheelRepost(_) | Action::Gesture(..) | Action::Touch(_)
                 | Action::GestureArena(_) | Action::Focus(..) | Action::FieldMenu(..)
+                | Action::FieldCaret(..)
                 | Action::HandleDrag(..) | Action::TextDrag(_) | Action::Blur | Action::HostBlur(_)
         ) {
             self.kbd.pending_nav_key = false;
@@ -582,6 +583,7 @@ impl RuntimeCore {
             }
             Action::Focus(path, x, y) => self.focus_input(app, path, x, y, one),
             Action::FieldMenu(path, at, local, from_touch) => self.field_menu(app, path, at, local, from_touch, one),
+            Action::FieldCaret(path, hit_at) => self.field_caret(app, path, hit_at, one),
             Action::HandleDrag(x, y) => self.drag_field_handle_view(app, x, y),
             Action::TextDrag(drop) => self.run_text_drag_drop(app, *drop, one),
             Action::Blur => {

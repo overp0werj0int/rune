@@ -125,7 +125,7 @@ fn fallback_delivers_field_menu_request_and_resolves_copy_cut_paste_select_all_a
     let req = rt.state.requests[0].clone();
     assert_eq!(req.field_key(), Some("main-field"));
     assert!(req.field_path().ends_with("main-field"));
-    assert!(req.point().y >= 30.0, "keyboard menu anchors at field bottom-left: {:?}", req.point());
+    assert!(req.point().y > 0.0, "keyboard menu anchors below the caret: {:?}", req.point());
 
     // Inspect items via PopupMenu::entries().
     let ids: Vec<&str> = req.menu().entries().iter().filter_map(|e| match e {

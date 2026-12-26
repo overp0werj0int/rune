@@ -126,6 +126,20 @@ impl RuntimeCore {
     }
 
     #[inline]
+    #[doc(hidden)] pub fn field_caret(
+        &mut self,
+        app: &mut dyn AppDriver,
+        path: String,
+        hit_at: (f32, f32),
+        one: &mut Tx,
+    ) -> bool {
+        let Some(h) = edit() else {
+            return false;
+        };
+        (h.field_caret)(self, app, path, hit_at, one)
+    }
+
+    #[inline]
     #[doc(hidden)] pub fn build_field_menu(
         &self,
         app: &mut dyn AppDriver,

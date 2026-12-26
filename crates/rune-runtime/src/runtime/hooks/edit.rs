@@ -106,6 +106,13 @@ pub const DEFAULT_EDIT_PAINT_HOOKS: EditPaintHooks = EditPaintHooks {
         bool,
         &mut Tx,
     ) -> bool,
+    #[doc(hidden)] pub field_caret: fn(
+        &mut RuntimeCore,
+        &mut dyn AppDriver,
+        String,
+        (f32, f32),
+        &mut Tx,
+    ) -> bool,
     #[doc(hidden)] pub build_field_menu: fn(
         &RuntimeCore,
         &mut dyn AppDriver,
@@ -318,6 +325,7 @@ fn register_edit_cold() {
         try_focused_key_edit: RuntimeCore::try_focused_key_edit_impl,
         paste_into_focused_field: RuntimeCore::paste_into_focused_field_impl,
         field_menu: RuntimeCore::field_menu_impl,
+        field_caret: RuntimeCore::field_caret_impl,
         build_field_menu: RuntimeCore::build_field_menu_impl,
         field_menu_pick: RuntimeCore::field_menu_pick_impl,
         latch_field_menu_resolution: RuntimeCore::latch_field_menu_resolution_impl,

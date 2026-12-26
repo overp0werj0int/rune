@@ -691,6 +691,9 @@ impl RuntimeCore {
                     return self.field_menu(app, path, up, Some(up), touch, one);
                 }
                 if self.node_disabled(i) { return false; }
+                if self.editable_field_menu(i) {
+                    self.field_caret(app, path.clone(), up, one);
+                }
                 let Some(f) = self.tree.node(i).handlers.on_secondary_press.clone() else { return false };
                 log_event!(self, "secondary press {path}");
                 one.press_clicks = self.count_secondary_press(&path, up, touch, had_press_held, true);
@@ -701,10 +704,16 @@ impl RuntimeCore {
     }
 
     /// A secondary press at (x, y) on text field `path` with no `on_secondary_press` of its own:
-    /// its menu (`field_menu`), queued.
+    /// its menu (`field_menu`), queued. With one, the caret moves as for that menu
+    /// (`field_caret`) and false lets the app's handler run after it, so an app that draws its
+    /// own field menu (where there are no native menus) finds the caret where the press was.
     fn queue_field_menu(&mut self, path: &str, x: f32, y: f32, from_touch: bool) -> bool {
         let Some(i) = self.live(path) else { return false };
-        if self.tree.node(i).handlers.on_secondary_press.is_some() || !self.editable_field_menu(i) { return false; }
+        if !self.editable_field_menu(i) { return false; }
+        if self.tree.node(i).handlers.on_secondary_press.is_some() {
+            self.frame.queue.push(Action::FieldCaret(path.to_owned(), (x, y)));
+            return false;
+        }
         self.frame.queue.push(Action::FieldMenu(path.to_owned(), (x, y), Some((x, y)), from_touch));
         true
     }
@@ -742,6 +751,7 @@ impl RuntimeCore {
                     let path = self.tree.node(active).path.clone();
                     let point = self.pointer_event(active, x, y).with_mouse();
                     log_event!(self, "secondary press {path}");
+                    self.kbd.focus.step(focus_machine::FocusEvent::Navigated);
                     f(app.states(), point, tx);
                     return true;
                 }
@@ -751,7 +761,10 @@ impl RuntimeCore {
                 }
             }
         }
-        let (x, y) = (fx0, fy1);
+        let (x, y) = match self.caret_rect_in_tree(focused) {
+            Some([cx, cy, _, ch]) => (cx, cy + ch),
+            None => (fx0, fy1),
+        };
         if self.tree.node(focused).handlers.on_secondary_press.is_none() && self.editable_field_menu(focused) {
             let path = self.tree.node(focused).path.clone();
             return self.field_menu(app, path.to_string(), (x, y), None, false, tx);
@@ -774,6 +787,9 @@ impl RuntimeCore {
                 let path = n.path.clone();
                 let point = self.pointer_event(index, x, y).with_mouse();
                 log_event!(self, "secondary press {path}");
+                // A menu the keyboard opened marks its first item, as a menu opened by Tab or
+                // the arrows would.
+                self.kbd.focus.step(focus_machine::FocusEvent::Navigated);
                 f(app.states(), point, tx);
                 return true;
             }
