@@ -616,6 +616,11 @@ use super::topo::FIT_MASK;
                     };
                     if fits { k.scan_flags[i] |= SCAN_FITS; } else { k.scan_flags[i] &= !SCAN_FITS; }
                     if node.vis.screen_box() { k.prev_any_screen_box = true; }
+                    if node.virtual_list()
+                        && let Err(pos) = k.virtual_list_nodes.binary_search(&(i as u32))
+                    {
+                        k.virtual_list_nodes.insert(pos, i as u32);
+                    }
                 }
             }
         }
@@ -639,6 +644,9 @@ use super::topo::FIT_MASK;
         k.virtual_list_nodes.clear();
         k.prev_any_screen_box = false;
         for i in crate::runtime::paint::helpers::iter_all_slots(tree) { update_node(k, i); }
+        if k.virtual_list_nodes.len() > 1 {
+            k.virtual_list_nodes.sort_unstable();
+        }
     }
     k.subtree_unfit.clear();
     let mut rev = crate::runtime::paint::helpers::RevAllSlots::new(tree);
