@@ -15,7 +15,7 @@ use crate::render::{Instance, KIND_TRIANGLE};
 fn emit_tri(out: &mut Vec<Instance>, a: [f32; 2], b: [f32; 2], c: [f32; 2], aa: u32, fill: [f32; 4], clip: [f32; 4], packed_fade: [u32; 4]) {
     if fill[3] <= 0.0005 { return; }
     let area2 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    if !area2.is_finite() || area2.abs() < AREA_EPS { return; }
+    if !area2.is_finite() || area2.abs() < AREA_EPS || !super::super::tri_is_well_formed(a, b, c) { return; }
     let (x0, y0) = (a[0].min(b[0]).min(c[0]), a[1].min(b[1]).min(c[1]));
     let (x1, y1) = (a[0].max(b[0]).max(c[0]), a[1].max(b[1]).max(c[1]));
     out.push(Instance {

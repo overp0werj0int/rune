@@ -542,6 +542,33 @@ fn with_solid_verts_scratch_dyn(f: &mut dyn FnMut(&mut Vec<[f32; 2]>)) {
     (hi[0] - lo[0]) * (c[1] - lo[1]) - (hi[1] - lo[1]) * (c[0] - lo[0])
 }
 
+/// Signed distance numerator matching `shader.wgsl::edge(p, a, b, c)`.
+#[inline]
+fn edge_side(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> f32 {
+    let (ex, ey) = (b[0] - a[0], b[1] - a[1]);
+    let l = ex.hypot(ey).max(1e-6);
+    let (nx, ny) = (-ey / l, ex / l);
+    (c[0] - a[0]) * nx + (c[1] - a[1]) * ny
+}
+
+/// True when `(a, b, c)` has consistent, non-zero `f32` edge orientations in both `owns()` and
+/// `edge()`. A collinear or precision-flipped sliver triangle can otherwise satisfy all three
+/// half-plane tests with any `aa` mask and flood half of its axis-aligned bounding box.
+#[inline]
+pub(super) fn tri_is_well_formed(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> bool {
+    let nz = |s: f32| s.is_finite() && s != 0.0;
+    if !(nz(owns_side(a, b, c)) && nz(owns_side(b, c, a)) && nz(owns_side(c, a, b))) {
+        return false;
+    }
+    let e0 = edge_side(a, b, c);
+    let e1 = edge_side(b, c, a);
+    let e2 = edge_side(c, a, b);
+    if !(nz(e0) && nz(e1) && nz(e2)) {
+        return false;
+    }
+    (e0 > 0.0 && e1 > 0.0 && e2 > 0.0) || (e0 < 0.0 && e1 < 0.0 && e2 < 0.0)
+}
+
 #[inline]
 #[allow(clippy::too_many_arguments)]
 fn emit_solid_tri(
@@ -555,10 +582,7 @@ fn emit_solid_tri(
     clip: [f32; 4],
     packed_fade: [u32; 4],
 ) {
-    let nz = |s: f32| s.is_finite() && s != 0.0;
-    // In `owns`, `side == 0.0` takes the `v < 0.0` branch, so a collinear triangle whose
-    // edges are all hard (`mask == 0`) would fill the half-plane inside its 1 px padded quad.
-    if mask == 0 && !(nz(owns_side(a, b, c)) && nz(owns_side(b, c, a)) && nz(owns_side(c, a, b))) {
+    if !tri_is_well_formed(a, b, c) {
         return;
     }
     let (x0, y0) = (a[0].min(b[0]).min(c[0]), a[1].min(b[1]).min(c[1]));
