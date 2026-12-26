@@ -21,6 +21,7 @@ fn set_alive_bit(alive: &mut [u64], slot: NodeSlot, on: bool) {
 fn mask_tail_alive_bits(alive: &mut [u64], slot_len: usize) {
     let rem = slot_len & 63;
     if rem != 0
+        && alive.len() == slot_len.div_ceil(64)
         && let Some(last) = alive.last_mut()
     {
         *last &= (1u64 << rem) - 1;
