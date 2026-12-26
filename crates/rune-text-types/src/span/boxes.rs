@@ -403,3 +403,71 @@ pub struct SpanBoxRun {
     pub end: u32,
     pub style: SpanBox,
 }
+
+/// Diagonal opposing L-shaped corner brackets (`┌` top-left, `┘` bottom-right) drawn around
+/// UTF-8 byte range `start..end` without a background fill.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpanCorner {
+    pub start: u32,
+    pub end: u32,
+    pub color: Color,
+    /// Stroke thickness in logical points (`> 0.0`).
+    pub width: f32,
+    /// Arm length of each square L-corner in logical points (`> 0.0`).
+    pub arm: f32,
+    /// Symmetric horizontal outward expansion in logical points on both sides (negative insets).
+    pub pad_x: f32,
+    /// Target vertical box height in logical points (`0.0` uses the run's ascent + descent).
+    /// When positive, centered symmetrically on the primary run's optical cap-height midpoint.
+    pub height: f32,
+}
+
+impl SpanCorner {
+    /// Creates diagonal opposing corners around UTF-8 byte range `start..end` in `color`
+    /// with default `1.0 pt` stroke width and `4.5 pt` square arms.
+    pub const fn new(start: usize, end: usize, color: Color) -> Self {
+        Self {
+            start: start as u32,
+            end: end as u32,
+            color,
+            width: 1.0,
+            arm: 4.5,
+            pad_x: 0.0,
+            height: 0.0,
+        }
+    }
+
+    /// Stroke thickness in logical points (ignored when not finite and positive).
+    pub const fn width(mut self, width: f32) -> Self {
+        self.width = if width.is_finite() && width > 0.0 { width } else { 0.0 };
+        self
+    }
+
+    /// Square L-corner arm length in logical points (ignored when not finite and positive).
+    pub const fn arm(mut self, arm: f32) -> Self {
+        self.arm = if arm.is_finite() && arm > 0.0 { arm } else { 0.0 };
+        self
+    }
+
+    /// Symmetric horizontal padding in logical points applied equally to left and right edges.
+    pub const fn pad_x(mut self, pad_x: f32) -> Self {
+        self.pad_x = if pad_x.is_finite() { pad_x } else { 0.0 };
+        self
+    }
+
+    /// Target vertical box height in logical points (`0.0` uses the run's ascent + descent).
+    pub const fn height(mut self, height: f32) -> Self {
+        self.height = nonneg_pt(height);
+        self
+    }
+
+    /// Returns a copy targeting UTF-8 byte range `start..end`.
+    pub const fn with_range(self, start: u32, end: u32) -> Self {
+        Self { start, end, ..self }
+    }
+
+    #[doc(hidden)]
+    pub const fn is_visible(&self) -> bool {
+        self.start < self.end && self.width > 0.0 && self.arm > 0.0 && self.color.a > 0.0
+    }
+}

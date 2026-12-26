@@ -18,7 +18,7 @@ use super::layout::ColumnLayout;
 use super::measurer::CustomTextLayout;
 use super::paragraphs::{BlockLine, Hit, Paragraph, ParagraphLayout};
 use super::span::{PillChip, Span, SpanProof};
-use super::styles::{LineHeightMode, SpanBoxRun, TextDecoration};
+use super::styles::{LineHeightMode, SpanBoxRun, SpanCorner, TextDecoration};
 
 #[derive(Clone, Debug, Default)]
 #[doc(hidden)]
@@ -149,6 +149,7 @@ impl<'a> Piece<'a> {
     pub fn text_decorations<'s>(&self, decorations: &'s [TextDecoration]) -> Cow<'s, [TextDecoration]> { Cow::Borrowed(decorations) }
     pub fn span_boxes<'s>(&self, span_boxes: &'s [SpanBoxRun]) -> Cow<'s, [SpanBoxRun]> { Cow::Borrowed(span_boxes) }
     pub fn span_boxes_into<'s>(&self, span_boxes: &'s [SpanBoxRun], _scratch: &'s mut Vec<SpanBoxRun>) -> &'s [SpanBoxRun] { span_boxes }
+    pub fn span_corners<'s>(&self, corners: &'s [SpanCorner]) -> Cow<'s, [SpanCorner]> { Cow::Borrowed(corners) }
     pub fn clip(&self, a: usize, b: usize) -> Option<(usize, usize)> {
         let lo = a.max(self.start);
         let hi = b.min(self.end);

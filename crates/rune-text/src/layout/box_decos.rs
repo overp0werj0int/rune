@@ -662,6 +662,148 @@ pub fn span_box_decorations_in_lines(
     });
 }
 
+/// Emits crisp whole-pixel diagonal opposing L-corner brackets (`┌` top-left on the range's first
+/// visual line, `┘` bottom-right on its last visual line) for each [`SpanCorner`] in `layout`
+/// (device px, layout top-left at `origin`).
+#[doc(hidden)]
+pub fn span_corner_decorations(
+    layout: &BrokenParagraph,
+    corners: &[SpanCorner],
+    size: f32,
+    scale: f32,
+    origin: [f32; 2],
+    out: &mut Vec<PaintedDeco>,
+) {
+    span_corner_decorations_in_lines(layout, 0..layout.len(), corners, size, scale, origin, out);
+}
+
+/// Like [`span_corner_decorations`], restricted to visual lines inside `lines`.
+#[allow(clippy::too_many_arguments)]
+#[doc(hidden)]
+pub fn span_corner_decorations_in_lines(
+    layout: &BrokenParagraph,
+    lines: std::ops::Range<usize>,
+    corners: &[SpanCorner],
+    size: f32,
+    scale: f32,
+    origin: [f32; 2],
+    out: &mut Vec<PaintedDeco>,
+) {
+    let line_count = layout.len();
+    let vis = lines.start.min(line_count)..lines.end.min(line_count);
+    if corners.is_empty() || vis.is_empty() {
+        return;
+    }
+    let mut boxes = Vec::new();
+    let mut intervals = Vec::new();
+    for sc in corners {
+        if !sc.is_visible() {
+            continue;
+        }
+        let (a, b) = (sc.start as usize, sc.end as usize);
+        boxes.clear();
+        intervals.clear();
+        range_boxes_into(layout, a, b, false, &mut boxes, &mut intervals);
+        if boxes.is_empty() {
+            continue;
+        }
+        let thick = (sc.width * scale).round().max(1.0);
+        let raw_arm = (sc.arm * scale).round().max(thick * 2.0);
+        let pad = sc.pad_x * scale;
+        let last_box_idx = boxes.len() - 1;
+        for (box_idx, &(bb, line_idx)) in boxes.iter().enumerate() {
+            if !vis.contains(&line_idx) {
+                continue;
+            }
+            let Some(line) = layout.get(line_idx) else { continue };
+            let (gx0, gx1) = (bb.x0, bb.x1);
+            if gx1 <= gx0 {
+                continue;
+            }
+            // Pick the tallest overlapping glyph run on this fragment so real code glyphs' metrics
+            // govern vertical centering rather than small inline padding spaces.
+            let mut best: Option<(f32, f32, f32, f32, f32)> = None;
+            let mut any_best: Option<(f32, f32, f32, f32, f32)> = None;
+            for item in line.items() {
+                let PositionedItem::GlyphRun(gr) = item else { continue };
+                let r = gr.run().text_range();
+                if r.start >= b || a >= r.end {
+                    continue;
+                }
+                let fsz = gr.run().font_size();
+                let fm = gr.run().font_metrics();
+                let cap = fm.cap_height.unwrap_or(fsz * 0.7);
+                let cand = (fsz, gr.baseline(), cap, fm.ascent, fm.descent.abs());
+                if any_best.is_none_or(|prev| fsz > prev.0) {
+                    any_best = Some(cand);
+                }
+                if (gr.advance() <= 0.0
+                    || (gr.offset() + gr.advance() > gx0 + 1e-3 && gr.offset() < gx1 - 1e-3))
+                    && best.is_none_or(|prev| fsz > prev.0)
+                {
+                    best = Some(cand);
+                }
+            }
+            let (_, run_base, cap, ascent, descent) = best.or(any_best).unwrap_or_else(|| {
+                let m = line.metrics();
+                let fsz = size * scale;
+                (fsz, m.baseline, fsz * 0.7, fsz * 0.95, fsz * 0.25)
+            });
+            let base = origin[1] + run_base;
+            let (top, bot) = if sc.height > 0.0 {
+                let h_px = (sc.height * scale).round().max(thick * 2.0);
+                let center_y = base - cap * 0.5;
+                let t = (center_y - h_px * 0.5).round();
+                (t, t + h_px)
+            } else {
+                (base.round() - ascent.round(), base.round() + descent.round())
+            };
+            let l = (origin[0] + gx0 - pad).round();
+            let r = (origin[0] + gx1 + pad).round();
+            let w = r - l;
+            let h = bot - top;
+            if w <= 0.0 || h <= 0.0 {
+                continue;
+            }
+            let max_arm = (w * 0.5).floor().min((h * 0.5).floor()).max(thick);
+            let arm = raw_arm.min(max_arm);
+            let has_start = box_idx == 0;
+            let has_end = box_idx == last_box_idx;
+            let lr = line.text_range();
+            let fs = lr.start.max(a) as u32;
+            let fe = lr.end.min(b) as u32;
+            let byte = fe.saturating_sub(1);
+            let stem = (arm - thick).max(0.0);
+            let push_bar = |out: &mut Vec<PaintedDeco>, rect: [f32; 4]| {
+                out.push(PaintedDeco {
+                    deco: Deco { rect, color: sc.color, radius: 0.0 },
+                    ring: None,
+                    ring_sides: None,
+                    corners: None,
+                    pattern: None,
+                    byte,
+                    start_byte: fs,
+                    end_byte: fe,
+                    line_index: line_idx as u32,
+                    kind: PaintedDecoKind::SpanBackground,
+                });
+            };
+            if has_start {
+                push_bar(out, [l, top, arm, thick]);
+                if stem > 0.0 {
+                    push_bar(out, [l, top + thick, thick, stem]);
+                }
+            }
+            if has_end {
+                push_bar(out, [r - arm, bot - thick, arm, thick]);
+                if stem > 0.0 {
+                    push_bar(out, [r - thick, bot - arm, thick, stem]);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "box_decos_tests.rs"]
 mod tests;

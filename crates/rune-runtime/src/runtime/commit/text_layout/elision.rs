@@ -288,6 +288,14 @@ impl Elision {
         out
     }
 
+    /// `span_corners` moved onto the drawn string.
+    #[doc(hidden)] pub fn span_corners(self, corners: &[crate::text::SpanCorner]) -> Vec<crate::text::SpanCorner> {
+        corners.iter().filter_map(|&c| {
+            let (start, end) = self.mark(c.start as usize, c.end as usize, false);
+            (start < end).then(|| c.with_range(start as u32, end as u32))
+        }).collect()
+    }
+
     #[doc(hidden)] pub fn span_boxes_into(self, boxes: &[crate::text::SpanBoxRun], out: &mut Vec<crate::text::SpanBoxRun>) {
         out.clear();
         if boxes.is_empty() { return; }

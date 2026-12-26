@@ -88,7 +88,7 @@ fn same_text_extra(a: &crate::cold::Cold<crate::el::TextExtra>, b: &crate::cold:
         positioned, link_cursor, helps, on_link_hover, on_link_focus, on_hover_offset, advance_in,
         caret, caret_style, selection_style, rings,
         hanging_indent, line_layouts, middle_truncate, middle_truncate_options, strikes, double_strikes,
-        double_underlines, overlines, text_decorations, span_boxes, case_ranges, concealed, replacements,
+        double_underlines, overlines, text_decorations, span_boxes, span_corners, case_ranges, concealed, replacements,
         source_uncopied, a11y_replacements, source_a11y_replacements,
         font_features, line_height_mode, text_columns, inline_boxes, inline_anchors, trailing_last_line, line_widgets,
         line_fills, blocks, soft_breaks, pills, pill_colors, rich_style,
@@ -125,6 +125,7 @@ fn same_text_extra(a: &crate::cold::Cold<crate::el::TextExtra>, b: &crate::cold:
         && a.overlines == *overlines
         && a.text_decorations == *text_decorations
         && a.span_boxes == *span_boxes
+        && a.span_corners == *span_corners
         && a.case_ranges == *case_ranges
         && a.concealed == *concealed
         && a.replacements == *replacements

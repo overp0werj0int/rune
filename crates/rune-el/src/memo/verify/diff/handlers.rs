@@ -175,6 +175,7 @@ use super::{MemoDiff, diff, field_dbg, field_opt_changed, field_opt_dbg, opt_f32
         || ia.decoration_double_underlines != ib.decoration_double_underlines
         || ia.decoration_overlines != ib.decoration_overlines
         || ia.decoration_lines != ib.decoration_lines
+        || ia.decoration_corners != ib.decoration_corners
         || ia.highlights != ib.highlights
         || ia.line_fills != ib.line_fills
         || ia.line_widgets != ib.line_widgets

@@ -15,7 +15,7 @@ mod style;
 
 #[doc(hidden)]
 pub use boxes::SPAN_BOX;
-pub use boxes::{INLINE_BOX, InlineAlign, InlineBox, InlineBoxRun, LineWidgetHeight, LineWidgetRun, SpanBox, SpanBoxRun};
+pub use boxes::{INLINE_BOX, InlineAlign, InlineBox, InlineBoxRun, LineWidgetHeight, LineWidgetRun, SpanBox, SpanBoxRun, SpanCorner};
 pub use decoration::{DecorationLine, DecorationStyle, SPAN_RADIUS, TextDecoration};
 pub use highlight_key::HighlightKey;
 pub use link::{Link, LinkPaint};

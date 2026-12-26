@@ -38,6 +38,8 @@ fn live_text_conflict(t: &TextSpec, input: Option<&InputSpec>) -> Option<&'stati
         Some("it has `.text_decoration(..)` ranges")
     } else if !t.cold.span_boxes.is_empty() {
         Some("it has `.span_box(..)` ranges")
+    } else if !t.cold.span_corners.is_empty() {
+        Some("it has `.span_corner(..)` ranges")
     } else if !t.cold.no_wrap_ranges.is_empty() {
         Some("it has `.no_wrap_range(..)` ranges")
     } else if !t.cold.case_ranges.is_empty() {

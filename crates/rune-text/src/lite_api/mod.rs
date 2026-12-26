@@ -150,7 +150,8 @@ pub use deco::{
     bare_icons, bare_icons_in_lines, certified_run_x_limits, custom_fragment_byte_range, line_end,
     line_fragment_byte_range, ltr_units, mono_center_shift_px, pill_chip_boxes, pill_chips,
     pill_chips_with_images, pill_chips_with_images_in_lines, snap_custom_range,
-    snap_range_to_clusters, span_box_decorations, span_box_decorations_in_lines, underline_edges,
+    snap_range_to_clusters, span_box_decorations, span_box_decorations_in_lines,
+    span_corner_decorations, span_corner_decorations_in_lines, underline_edges,
     underline_edges_with_end, wrapped_edge_pads,
 };
 pub use dir::{
@@ -249,7 +250,7 @@ pub use span::{
 };
 pub use styles::{
     DecorationLine, DecorationStyle, INLINE_BOX, InlineAlign, InlineBox, InlineBoxRun,
-    LineHeightMode, LineWidgetHeight, LineWidgetRun, Link, LinkPaint, SpanBox, SpanBoxRun,
+    LineHeightMode, LineWidgetHeight, LineWidgetRun, Link, LinkPaint, SpanBox, SpanBoxRun, SpanCorner,
     SpanFamily, SpanStyle, TextDecoration, parse_css_features, push_feature,
 };
 pub use system::{FontConfig, TextSystem};

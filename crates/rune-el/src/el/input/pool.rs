@@ -310,6 +310,7 @@ impl InputSpec {
         self.decoration_double_underlines = Vec::new();
         self.decoration_overlines = Vec::new();
         self.decoration_lines = Vec::new();
+        self.decoration_corners = Vec::new();
         self.highlights = Vec::new();
         self.line_fills = Vec::new();
         self.line_widgets = Vec::new();

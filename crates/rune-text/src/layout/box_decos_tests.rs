@@ -105,6 +105,44 @@ fn span_box_padding_grows_layout_width_and_adjacent_chips_meet_without_overlap()
 }
 
 #[test]
+fn span_corner_emits_symmetric_diagonal_brackets_and_splits_across_wrapped_lines() {
+    let mut ts = TextSystem::default();
+    let style = TextStyle::new(14.0, 400.0).lh(22.0);
+    let src = "rename \u{a0}code\u{a0}.";
+    let a = src.find('\u{a0}').unwrap();
+    let b = src.rfind('\u{a0}').unwrap() + '\u{a0}'.len_utf8();
+    let layout = layout_with_boxes(&mut ts, src, &[], style, 1.0, None, TextDir::Auto);
+    let mut out = Vec::new();
+    let sc = SpanCorner::new(a, b, RING).width(1.0).arm(5.0).height(18.0);
+    span_corner_decorations(&layout, &[sc], style.size, 1.0, [10.0, 20.0], &mut out);
+    assert_eq!(out.len(), 4, "single-line SpanCorner emits 2 top-left + 2 bottom-right bars");
+    let (tl_h, tl_v, br_h, br_v) = (&out[0], &out[1], &out[2], &out[3]);
+    assert_eq!(tl_h.rect[2], 5.0);
+    assert_eq!(tl_h.rect[3], 1.0);
+    assert_eq!(tl_v.rect[0], tl_h.rect[0]);
+    assert_eq!(tl_v.rect[1], tl_h.rect[1] + 1.0);
+    assert_eq!(tl_v.rect[2], 1.0);
+    assert_eq!(tl_v.rect[3], 4.0);
+    assert_eq!(br_h.rect[2], 5.0);
+    assert_eq!(br_h.rect[3], 1.0);
+    assert_eq!(br_v.rect[0], br_h.rect[0] + 4.0);
+    assert_eq!(br_v.rect[1], br_h.rect[1] - 4.0);
+    assert_eq!(br_v.rect[2], 1.0);
+    assert_eq!(br_v.rect[3], 4.0);
+    assert_eq!((br_h.rect[1] + br_h.rect[3]) - tl_h.rect[1], 18.0, "exact target vertical height");
+
+    // Wrapped multi-line span puts top-left on the first line and bottom-right on the last line.
+    let wrapped_src = "alpha beta gamma delta epsilon";
+    let wrapped = layout_with_boxes(&mut ts, wrapped_src, &[], style, 1.0, Some(90.0), TextDir::Auto);
+    assert!(wrapped.len() >= 2, "expected wrapped lines");
+    let mut wout = Vec::new();
+    let wsc = SpanCorner::new(0, wrapped_src.len(), RING).width(1.0).arm(5.0).height(18.0);
+    span_corner_decorations(&wrapped, &[wsc], style.size, 1.0, [0.0, 0.0], &mut wout);
+    assert_eq!(wout.len(), 4, "wrapped SpanCorner emits only opening TL and closing BR");
+    assert!(wout[2].rect[1] > wout[0].rect[1], "BR corner sits on a lower line than TL corner");
+}
+
+#[test]
 fn span_box_zero_pad_covers_exact_subrange_without_changing_shape_key() {
     let mut ts = TextSystem::default();
     let style = TextStyle::new(14.0, 400.0).lh(20.0);

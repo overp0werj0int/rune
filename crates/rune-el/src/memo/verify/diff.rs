@@ -450,6 +450,7 @@ fn same_text_cold(ta: &TextSpec, tb: &TextSpec) -> bool {
         && ra.overlines == rb.overlines
         && ra.text_decorations == rb.text_decorations
         && ra.span_boxes == rb.span_boxes
+        && ra.span_corners == rb.span_corners
         && ra.no_wrap_ranges == rb.no_wrap_ranges
         && ra.case_ranges == rb.case_ranges
         && ra.concealed == rb.concealed

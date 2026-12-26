@@ -537,6 +537,7 @@ impl TextCold {
         e.overlines.clear();
         e.text_decorations.clear();
         e.span_boxes.clear();
+        e.span_corners.clear();
         e.case_ranges.clear();
         e.concealed.clear();
         if wipe_sensitive {
@@ -624,6 +625,9 @@ impl TextSpec {
             }
             for b in &mut extra.span_boxes {
                 (b.start, b.end) = map_range(b.start, b.end);
+            }
+            for c in &mut extra.span_corners {
+                (c.start, c.end) = map_range(c.start, c.end);
             }
             for r in &mut extra.case_ranges {
                 (r.0, r.1) = map_range(r.0, r.1);

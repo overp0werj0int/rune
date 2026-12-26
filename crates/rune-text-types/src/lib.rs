@@ -83,7 +83,7 @@ pub use span::{
     CertifiedSpans, ColorSpan, DecorationLine, DecorationStyle, HighlightKey, InlineAlign,
     InlineBox,
     LineHeightMode, LineWidgetHeight, Link, LinkPaint, PillChip, PillMetrics, Replace, SPAN_RADIUS,
-    Span, SpanBox, SpanFamily, SpanProof, SpanProofStats, SpanStyle, TextDecoration, TextHighlight,
+    Span, SpanBox, SpanCorner, SpanFamily, SpanProof, SpanProofStats, SpanStyle, TextDecoration, TextHighlight,
     reset_span_proof_stats, span_proof_stats,
 };
 pub use spec::{

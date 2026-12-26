@@ -9,7 +9,7 @@ use super::engine::BrokenParagraph;
 use super::icon::Icon;
 use super::measurer::CustomTextLayout;
 use super::span::PillChip;
-use super::styles::SpanBoxRun;
+use super::styles::{SpanBoxRun, SpanCorner};
 use super::views::{GlyphRunView, LineView};
 
 pub use rune_text_types::span::SPAN_RADIUS;
@@ -183,6 +183,28 @@ pub fn span_box_decorations_in_lines(
     _layout: &BrokenParagraph,
     _lines: Range<usize>,
     _span_boxes: &[SpanBoxRun],
+    _size: f32,
+    _scale: f32,
+    _origin: [f32; 2],
+    _out: &mut Vec<PaintedDeco>,
+) {}
+
+#[doc(hidden)]
+pub fn span_corner_decorations(
+    _layout: &BrokenParagraph,
+    _corners: &[SpanCorner],
+    _size: f32,
+    _scale: f32,
+    _origin: [f32; 2],
+    _out: &mut Vec<PaintedDeco>,
+) {}
+
+#[doc(hidden)]
+#[allow(clippy::too_many_arguments)]
+pub fn span_corner_decorations_in_lines(
+    _layout: &BrokenParagraph,
+    _lines: Range<usize>,
+    _corners: &[SpanCorner],
     _size: f32,
     _scale: f32,
     _origin: [f32; 2],

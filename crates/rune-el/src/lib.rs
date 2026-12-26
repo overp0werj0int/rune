@@ -202,7 +202,7 @@ pub use text::{
     ColorSpan, ColumnPolicy, DecorationLine, DecorationStyle, FontSmoothing, HighlightKey, Icon,
     IconSource,
     InlineAlign, InlineBox, LazyFont, LineHeightMode, LineLayout, LineWidgetHeight, Link,
-    LinkPaint, MiddleFit, MiddleTruncate, MiddleTruncateOptions, OwnedIcon, PositionedText, ScriptTag, Span, SpanBox,
+    LinkPaint, MiddleFit, MiddleTruncate, MiddleTruncateOptions, OwnedIcon, PositionedText, ScriptTag, Span, SpanBox, SpanCorner,
     SpanFamily, SpanStyle, SubpixelOrder, TextCase, TextColumns, TextDecoration, TextHighlight,
 };
 pub use shape::{Area, FillRule, LineCap, LineJoin, Path, PathCommand, Shape, StrokeStyle};

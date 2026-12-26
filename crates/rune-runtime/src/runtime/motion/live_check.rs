@@ -657,7 +657,7 @@ impl NodePrint {
             return Some(Difference { path: self.path.clone(), what: "text", values: Some((snippet_str(a, ca), snippet_str(b, cb))) });
         }
         type TextPart = (&'static str, fn(&TextSpec) -> u64, Option<fn(&TextSpec) -> String>);
-        let parts: [TextPart; 35] = [
+        let parts: [TextPart; 36] = [
             ("text colour", |t| key(|h| rgba(t.color).hash(h)), Some(|t| colour(t.color))),
             ("text style", |t| key(|h| bits(&[t.style.size, t.style.weight]).hash(h)), Some(|t| format!("{:.1}pt weight {}", t.style.size, t.style.weight))),
             ("text indent", |t| u64::from(if t.cold.text_indent == 0.0 { 0 } else { t.cold.text_indent.to_bits() }), Some(|t| format!("{:.1}pt", t.cold.text_indent))),
@@ -700,6 +700,17 @@ impl NodePrint {
                     b.style.border_ring().map(|(c, w)| (c, w.to_bits())),
                     b.style.is_open_start(),
                     b.style.is_open_end(),
+                ).hash(h);
+            }), None),
+            ("span corners", |t| key(|h| for c in &t.cold.span_corners {
+                (
+                    c.start,
+                    c.end,
+                    c.color,
+                    c.width.to_bits(),
+                    c.arm.to_bits(),
+                    c.pad_x.to_bits(),
+                    c.height.to_bits(),
                 ).hash(h);
             }), None),
             ("inline boxes", |t| key(|h| for b in &t.cold.inline_boxes {

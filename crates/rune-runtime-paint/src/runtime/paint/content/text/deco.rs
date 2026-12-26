@@ -126,11 +126,12 @@ impl PaintContentTextDecoCoreExt for RuntimeCore {
         self.paint.bare_all_scratch.clear();
         let has_pills = !spec.cold.pills.is_empty();
         let has_span_boxes = !spec.cold.span_boxes.is_empty();
+        let has_span_corners = !spec.cold.span_corners.is_empty();
         let has_rings = !spec.cold.rings.is_empty();
         let needs_span_decos = !spec.spans.is_empty()
             && !spec.spans.proof().is_paint_only()
             && !flow.span_proof().is_some_and(crate::text::SpanProof::is_paint_only);
-        if has_pills || has_span_boxes || has_rings || needs_span_decos {
+        if has_pills || has_span_boxes || has_span_corners || has_rings || needs_span_decos {
             let pill_bg = spec.cold.pill_colors.map_or(spec.rich_style().link.alpha(0.2), |(bg, _)| bg);
             for piece in flow.pieces_in(rows.start, rows.end) {
                 let layout = piece.layout;
@@ -162,6 +163,17 @@ impl PaintContentTextDecoCoreExt for RuntimeCore {
                         spec.style.size, s, d_origin, &mut self.paint.deco_scratch,
                     );
                     if let Some(m) = meta.as_mut() { m.resize(self.paint.deco_scratch.len(), ("span_background", None)); }
+                }
+                if has_span_corners {
+                    let span_corners_here = piece.span_corners(&spec.cold.span_corners);
+                    if !span_corners_here.is_empty() {
+                        let drawn_corners = n.elided.map(|e| e.span_corners(&span_corners_here));
+                        crate::text::span_corner_decorations_in_lines(
+                            layout, lines.clone(), drawn_corners.as_deref().unwrap_or(&span_corners_here),
+                            spec.style.size, s, d_origin, &mut self.paint.deco_scratch,
+                        );
+                        if let Some(m) = meta.as_mut() { m.resize(self.paint.deco_scratch.len(), ("span_corner", None)); }
+                    }
                 }
                 if needs_span_decos || has_rings {
                     let before_spans = self.paint.deco_scratch.len();

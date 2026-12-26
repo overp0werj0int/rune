@@ -12,7 +12,7 @@ pub type PillChip = rune_text_types::PillChip<rune_image::pixels::Pixels>;
 pub use rune_text_types::span::{
     CertifiedSpans, ColorSpan, DecorationLine, DecorationStyle, INLINE_BOX, Ink, InlineAlign,
     InlineBox, InlineBoxRun, LineHeightMode, LineWidgetHeight, LineWidgetRun, Link, LinkPaint,
-    PillMetrics, Replace, Span, SpanBox, SpanBoxRun, SpanFamily, SpanProof,
+    PillMetrics, Replace, Span, SpanBox, SpanBoxRun, SpanCorner, SpanFamily, SpanProof,
     SpanProofStats, SpanStyle, TextDecoration, TextHighlight, flatten_color_spans, flatten_spans,
     is_hidden_size, parse_css_features, push_feature, record_spans_converted, replaced_pill_index,
     reset_span_proof_stats, span_proof_stats,

@@ -354,6 +354,7 @@ impl El {
             && inp.decoration_double_underlines.is_empty()
             && inp.decoration_overlines.is_empty()
             && inp.decoration_lines.is_empty()
+            && inp.decoration_corners.is_empty()
             && inp.line_fills.is_empty()
             && inp.line_widgets.is_empty()
             && inp.line_layouts.is_empty()
@@ -381,6 +382,7 @@ impl El {
             t.cold.double_underlines.clear();
             t.cold.overlines.clear();
             t.cold.text_decorations.clear();
+            t.cold.span_corners.clear();
             t.cold.line_fills.clear();
             t.cold.line_widgets.clear();
             t.cold.line_layouts.clear();
@@ -411,6 +413,7 @@ impl El {
                 || !inp.decoration_double_underlines.is_empty()
                 || !inp.decoration_overlines.is_empty()
                 || !inp.decoration_lines.is_empty()
+                || !inp.decoration_corners.is_empty()
                 || !inp.line_fills.is_empty()
                 || !inp.no_wrap_ranges.is_empty()
                 || !inp.span_styles.is_empty());
@@ -423,6 +426,7 @@ impl El {
         let mut double_underlines = Vec::new();
         let mut overlines = Vec::new();
         let mut text_decorations = Vec::new();
+        let mut span_corners = Vec::new();
         let mut line_fills = Vec::new();
         let mut no_wrap_ranges = Vec::new();
         let mut span_styles = Vec::new();
@@ -471,6 +475,17 @@ impl El {
                     d.end as usize,
                     |ds, de| {
                         text_decorations.push(d.with_range(ds as usize..de as usize));
+                    },
+                );
+            }
+            span_corners.reserve(inp.decoration_corners.len());
+            for &c in &inp.decoration_corners {
+                inp.edit.for_each_display_range_in(
+                    map,
+                    c.start as usize,
+                    c.end as usize,
+                    |ds, de| {
+                        span_corners.push(c.with_range(ds, de));
                     },
                 );
             }
@@ -532,6 +547,7 @@ impl El {
         t.cold.double_underlines = double_underlines;
         t.cold.overlines = overlines;
         t.cold.text_decorations = text_decorations;
+        t.cold.span_corners = span_corners;
         let mut line_widgets = Vec::with_capacity(inp.line_widgets.len());
         if !inp.line_widgets.is_empty() && !inp.edit.is_secure() && !inp.single_line {
             let content = t.display_str(Some(inp));

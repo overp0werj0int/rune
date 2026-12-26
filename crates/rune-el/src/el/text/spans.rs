@@ -305,6 +305,34 @@ impl El {
         }
         self
     }
+    /// Diagonal opposing L-shaped corner brackets (`┌` top-left, `┘` bottom-right) around a byte
+    /// range, without a background fill. On a [`text_input`], byte offsets are relative to
+    /// `edit.text` and shift across any active IME preedit, as [`El::spans`] do.
+    pub fn span_corner(mut self, corner: crate::text::SpanCorner) -> Self {
+        if !corner.is_visible() {
+            return self;
+        }
+        if let Some(inp) = self.cold.get_mut_if_some().and_then(|c| c.input.as_deref_mut()) {
+            inp.decoration_corners.push(corner);
+            self.sync_input_rich();
+        } else if let Some(t) = &mut self.text {
+            t.cold.span_corners.push(corner);
+        }
+        self
+    }
+    /// Diagonal opposing corner brackets for multiple ranges (see [`El::span_corner`]).
+    pub fn span_corners(mut self, corners: impl IntoIterator<Item = crate::text::SpanCorner>) -> Self {
+        if let Some(inp) = self.cold.get_mut_if_some().and_then(|c| c.input.as_deref_mut()) {
+            let before = inp.decoration_corners.len();
+            inp.decoration_corners.extend(corners.into_iter().filter(crate::text::SpanCorner::is_visible));
+            if inp.decoration_corners.len() != before {
+                self.sync_input_rich();
+            }
+        } else if let Some(t) = &mut self.text {
+            t.cold.span_corners.extend(corners.into_iter().filter(crate::text::SpanCorner::is_visible));
+        }
+        self
+    }
     /// A strikethrough line across bytes `start..end` in `color` (`None`: the span's or text's
     /// colour). Wrapped lines each get their own segment. On a [`text_input`], byte offsets are
     /// relative to `edit.text` and shift across any active IME preedit, as [`El::spans`] do.

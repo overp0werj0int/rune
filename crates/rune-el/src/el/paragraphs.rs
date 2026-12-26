@@ -421,6 +421,7 @@ struct ExtraCursors {
     a11y_replacements: RangeCursor,
     source_a11y_replacements: RangeCursor,
     span_boxes: RangeCursor,
+    span_corners: RangeCursor,
     line_fills: RangeCursor,
     pills: RangeCursor,
 }
@@ -442,6 +443,7 @@ impl ExtraCursors {
             a11y_replacements: RangeCursor::new(&ex.a11y_replacements, |(s, e, _)| (*s, *e)),
             source_a11y_replacements: RangeCursor::new(&ex.source_a11y_replacements, |(s, e, _)| (*s, *e)),
             span_boxes: RangeCursor::new(&ex.span_boxes, |b| (b.start, b.end)),
+            span_corners: RangeCursor::new(&ex.span_corners, |c| (c.start, c.end)),
             line_fills: RangeCursor::new(&ex.line_fills, |f| (f.start, f.end)),
             pills: RangeCursor::new(&ex.pills, |c| (c.start, c.end)),
         }
@@ -478,7 +480,7 @@ impl ColdClipper {
                     || !ex.case_ranges.is_empty() || !ex.concealed.is_empty()
                     || !ex.replacements.is_empty() || !ex.source_uncopied.is_empty()
                     || !ex.a11y_replacements.is_empty() || !ex.source_a11y_replacements.is_empty()
-                    || !ex.span_boxes.is_empty() || !ex.line_fills.is_empty()
+                    || !ex.span_boxes.is_empty() || !ex.span_corners.is_empty() || !ex.line_fills.is_empty()
                     || !ex.pills.is_empty() || !ex.blocks.is_empty()
                     || !ex.line_layouts.is_empty() || !ex.soft_breaks.is_empty()
             })
@@ -589,6 +591,7 @@ fn cleared_extra(src: &TextExtra) -> Cold<TextExtra> {
     ex.a11y_replacements = Vec::new();
     ex.source_a11y_replacements = Vec::new();
     ex.span_boxes = Vec::new();
+    ex.span_corners = Vec::new();
     ex.line_fills = Vec::new();
     ex.pills = Vec::new();
     ex.blocks = Vec::new();
@@ -684,6 +687,7 @@ fn clip_extra_for(
         }
         Some(crate::text::SpanBoxRun { start, end, style })
     });
+    let span_corners = collect_window(&mut cur.span_corners, &src.span_corners, a32, b32, |c| (c.start, c.end), |c| clip_range_u32(c.start, c.end, a32, b32).map(|(start, end)| c.with_range(start, end)));
     let line_fills = collect_window(&mut cur.line_fills, &src.line_fills, a32, b32, |f| (f.start, f.end), |f| clip_range_u32(f.start, f.end, a32, b32).map(|(start, end)| crate::el::LineFill { start, end, ..*f }));
     // A chip lies inside one line; one across a newline has no paragraph to sit in.
     let pills = collect_window(&mut cur.pills, &src.pills, a32, b32, |c| (c.start, c.end), |c| (a32 <= c.start && c.end <= b32).then(|| crate::text::PillChip { start: c.start - a32, end: c.end - a32, ..c.clone() }));
@@ -693,7 +697,7 @@ fn clip_extra_for(
         || !double_underlines.is_empty() || !overlines.is_empty() || !text_decorations.is_empty()
         || !case_ranges.is_empty() || !concealed.is_empty() || !replacements.is_empty()
         || !source_uncopied.is_empty() || !a11y_replacements.is_empty()
-        || !source_a11y_replacements.is_empty() || !span_boxes.is_empty() || !line_fills.is_empty()
+        || !source_a11y_replacements.is_empty() || !span_boxes.is_empty() || !span_corners.is_empty() || !line_fills.is_empty()
         || !pills.is_empty() || !blocks.is_empty() || !line_layouts.is_empty();
     if !any {
         return None;
@@ -713,6 +717,7 @@ fn clip_extra_for(
     ex.a11y_replacements = a11y_replacements;
     ex.source_a11y_replacements = source_a11y_replacements;
     ex.span_boxes = span_boxes;
+    ex.span_corners = span_corners;
     ex.line_fills = line_fills;
     ex.pills = pills;
     ex.blocks = blocks;

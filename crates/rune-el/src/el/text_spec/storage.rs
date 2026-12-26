@@ -126,6 +126,7 @@ impl std::ops::DerefMut for TextRare {
     pub overlines: Vec<(u32, u32, Option<Color>)>,
     #[doc(hidden)] pub text_decorations: Vec<crate::text::TextDecoration>,
     pub span_boxes: Vec<crate::text::SpanBoxRun>,
+    pub span_corners: Vec<crate::text::SpanCorner>,
     pub case_ranges: Vec<(u32, u32, crate::TextCase)>,
     #[doc(hidden)] pub concealed: Vec<(u32, u32)>,
     pub replacements: Vec<(u32, u32, String)>,
@@ -224,6 +225,7 @@ impl Clone for TextExtra {
             overlines: self.overlines.clone(),
             text_decorations: self.text_decorations.clone(),
             span_boxes: self.span_boxes.clone(),
+            span_corners: self.span_corners.clone(),
             case_ranges: self.case_ranges.clone(),
             concealed: self.concealed.clone(),
             replacements: self.replacements.clone(),
@@ -361,6 +363,7 @@ impl Empty for TextExtra {
         hanging_indent: crate::text::HangingIndent::None, line_layouts: Vec::new(),
         middle_truncate: None, middle_truncate_options: None, strikes: Vec::new(), double_strikes: Vec::new(),
         double_underlines: Vec::new(), overlines: Vec::new(), text_decorations: Vec::new(), span_boxes: Vec::new(),
+        span_corners: Vec::new(),
         case_ranges: Vec::new(), concealed: Vec::new(),
         replacements: Vec::new(), source_uncopied: Vec::new(),
         a11y_replacements: Vec::new(), source_a11y_replacements: Vec::new(),
@@ -442,7 +445,7 @@ impl TextExtra {
             + vec_cap_bytes(&self.helps) + vec_cap_bytes(&self.rings)
             + vec_cap_bytes(&self.line_layouts) + vec_cap_bytes(&self.strikes) + vec_cap_bytes(&self.double_strikes)
             + vec_cap_bytes(&self.double_underlines) + vec_cap_bytes(&self.overlines) + vec_cap_bytes(&self.text_decorations)
-            + vec_cap_bytes(&self.span_boxes) + vec_cap_bytes(&self.case_ranges)
+            + vec_cap_bytes(&self.span_boxes) + vec_cap_bytes(&self.span_corners) + vec_cap_bytes(&self.case_ranges)
             + vec_cap_bytes(&self.concealed) + vec_cap_bytes(&self.replacements) + vec_cap_bytes(&self.source_uncopied)
             + vec_cap_bytes(&self.a11y_replacements) + vec_cap_bytes(&self.source_a11y_replacements)
             + vec_cap_bytes(&self.font_features) + vec_cap_bytes(&self.inline_boxes) + vec_cap_bytes(&self.inline_anchors)

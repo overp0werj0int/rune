@@ -2,7 +2,7 @@
 
 use super::{
     BrokenParagraph, Color, Cow, Cursor, Flow, Hash, Hasher, ISOLATE, Paragraph, Piece, Pieces, PillChip,
-    ShiftDelta, Span, SpanBoxRun, SpanProof, SpanStyle, TextDecoration, TextFlow, cursor, cursor_geometry,
+    ShiftDelta, Span, SpanBoxRun, SpanCorner, SpanProof, SpanStyle, TextDecoration, TextFlow, cursor, cursor_geometry,
 };
 
 impl<'a> Piece<'a> {
@@ -214,6 +214,15 @@ impl<'a> Piece<'a> {
         scratch.clear();
         scratch.extend(span_boxes_in(span_boxes, self.start, self.end, self.isolates));
         scratch.as_slice()
+    }
+
+    /// [`SpanCorner`]s meeting its words, clipped to its paragraph on its shaped text.
+    pub fn span_corners<'s>(&self, corners: &'s [SpanCorner]) -> Cow<'s, [SpanCorner]> {
+        if self.whole || corners.is_empty() { return Cow::Borrowed(corners); }
+        Cow::Owned(corners.iter().filter_map(|&c| {
+            let (a, b) = self.clip(c.start as usize, c.end as usize)?;
+            Some(c.with_range(a as u32, b as u32))
+        }).collect())
     }
 
     /// Content bytes `a..b` on its shaped text, when they meet its words.

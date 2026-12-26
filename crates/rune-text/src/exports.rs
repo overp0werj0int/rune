@@ -160,6 +160,10 @@ pub use crate::layout::box_decos::span_box_decorations;
 #[doc(hidden)]
 pub use crate::layout::box_decos::span_box_decorations_in_lines;
 #[doc(hidden)]
+pub use crate::layout::box_decos::span_corner_decorations;
+#[doc(hidden)]
+pub use crate::layout::box_decos::span_corner_decorations_in_lines;
+#[doc(hidden)]
 pub use crate::layout::cache::CachedElision;
 #[doc(hidden)]
 pub use crate::layout::cache::Keep;
@@ -292,6 +296,7 @@ pub use crate::layout::span::Span;
 pub use crate::layout::span::SpanBox;
 #[doc(hidden)]
 pub use crate::layout::span::SpanBoxRun;
+pub use crate::layout::span::SpanCorner;
 pub use crate::layout::span::SpanFamily;
 pub use crate::layout::span::SpanProof;
 pub use crate::layout::span::SpanProofStats;
