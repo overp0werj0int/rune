@@ -4,6 +4,9 @@ use std::sync::{Arc, Mutex};
 
 use rune_core::FxHashMap;
 use rune_wayland::{Connection, Dispatch, QueueHandle};
+use rune_wayland::wp::pointer_gestures::zv1::client::zwp_pointer_gesture_hold_v1::{
+    self, ZwpPointerGestureHoldV1,
+};
 use rune_wayland::wp::pointer_gestures::zv1::client::zwp_pointer_gesture_pinch_v1::{
     self, ZwpPointerGesturePinchV1,
 };
@@ -119,6 +122,27 @@ impl Dispatch<ZwpPointerGesturesV1, ()> for WaylandState {
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
     ) {
+    }
+}
+
+impl Dispatch<ZwpPointerGestureHoldV1, ()> for WaylandState {
+    fn event(
+        state: &mut Self,
+        _proxy: &ZwpPointerGestureHoldV1,
+        event: zwp_pointer_gesture_hold_v1::Event,
+        _data: &(),
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+        if let zwp_pointer_gesture_hold_v1::Event::Begin { surface, .. } = event {
+            let window_id = make_window_id(&surface);
+            if state.windows.contains_key(&window_id) {
+                state.events_sink.push_window_event(
+                    WindowEvent::TouchpadHold { device_id: WAYLAND_DEVICE_ID },
+                    window_id,
+                );
+            }
+        }
     }
 }
 

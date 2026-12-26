@@ -144,6 +144,7 @@ use crate::states::{States, StatesRef};
     fn on_key_capture(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool;
     fn has_on_key_up_capture(&self) -> bool;
     fn on_key_up_capture(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool;
+    fn on_touchpad_hold(&mut self) {}
     fn has_on_focus(&self) -> bool;
     fn on_focus(&mut self, focused: bool, tx: &mut Tx);
     fn has_on_focus_exit(&self) -> bool;
@@ -218,6 +219,7 @@ type OnFileDrag<S> = std::rc::Rc<dyn Fn(&mut S, bool, &mut Tx)>;
     #[doc(hidden)] pub on_focus_exit: Option<fn(&mut S, crate::FocusExit, &mut Tx)>,
     #[doc(hidden)] pub on_key_capture: Option<fn(&mut S, &KeyEvent, &mut Tx) -> bool>,
     #[doc(hidden)] pub on_key_up_capture: Option<fn(&mut S, &KeyEvent, &mut Tx) -> bool>,
+    #[doc(hidden)] pub on_touchpad_hold: Option<fn(&mut S)>,
     #[doc(hidden)] pub on_mods: Option<fn(&mut S, crate::Mods, &mut Tx)>,
     #[doc(hidden)] pub on_visibility: Option<fn(&mut S, bool, &mut Tx)>,
     #[doc(hidden)] pub on_url_change: Option<fn(&mut S, &str, &mut Tx)>,
@@ -255,6 +257,7 @@ impl<S: 'static> RuntimeHooks<S> {
             on_focus_exit: None,
             on_key_capture: None,
             on_key_up_capture: None,
+            on_touchpad_hold: None,
             on_mods: None,
             on_visibility: None,
             on_url_change: None,
@@ -472,6 +475,15 @@ impl<S: 'static> AppDriver for AppRefMut<'_, S> {
             key_state(self.hooks.playground.as_deref_mut(), self.state)
                 .is_some_and(|s| app_call!(f, s, ev, &mut *tx))
         })
+    }
+
+    fn on_touchpad_hold(&mut self) {
+        if let Some(f) = self.hooks.on_touchpad_hold {
+            in_handler_phase(&mut || {
+                app_call!(f, &mut *self.state);
+                false
+            });
+        }
     }
 
     fn has_on_focus(&self) -> bool {

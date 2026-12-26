@@ -99,6 +99,7 @@ impl super::Host {
             | WindowEvent::PanGesture { .. }
             | WindowEvent::RotationGesture { .. }
             | WindowEvent::DoubleTapGesture { .. }
+            | WindowEvent::TouchpadHold { .. }
             | WindowEvent::TouchpadPressure { .. }
     )
 }

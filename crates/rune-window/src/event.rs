@@ -263,6 +263,8 @@ pub enum WindowEvent {
     DoubleTapGesture { device_id: DeviceId },
     /// Two-finger rotation gesture (degrees).
     RotationGesture { device_id: DeviceId, delta: f32, phase: TouchPhase },
+    /// Fingers landed on the touchpad without moving (`zwp_pointer_gesture_hold_v1` begin).
+    TouchpadHold { device_id: DeviceId },
     /// Force Touch / trackpad pressure stage update.
     TouchpadPressure { device_id: DeviceId, pressure: f32, stage: i64 },
     /// Analog axis motion targeting the window.

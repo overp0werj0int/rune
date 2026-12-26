@@ -480,6 +480,9 @@ impl Host {
             WindowEvent::MouseWheel { delta, phase, source, .. } => self.on_wheel(delta, phase, source),
             WindowEvent::PinchGesture { delta, phase, .. } => self.on_pinch(delta, phase),
             WindowEvent::RotationGesture { delta, phase, .. } => self.on_rotation(delta, phase),
+            WindowEvent::TouchpadHold { .. } => {
+                self.app.touchpad_hold();
+            }
             WindowEvent::DoubleTapGesture { .. } => self.on_double_tap(),
             WindowEvent::CursorEntered { .. } => {
                 #[cfg(all(

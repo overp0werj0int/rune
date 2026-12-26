@@ -49,6 +49,9 @@ impl<S: 'static> App<S> {
         /// consume the release (use [`Tx::live_only`] when the view need not rebuild); return `false`
         /// to observe and let normal element `El::on_key_up` dispatch continue.
         on_key_up_capture(f: fn(&mut S, &crate::KeyEvent, &mut Tx) -> bool) => runtime.on_key_up_capture; rune_core::render_used::mark_layer_isolation;
+        /// Runs when fingers land on a touchpad without moving (Wayland's hold gesture): a canvas
+        /// with its own kinetic scroll stops coasting. Rune's own scroll containers already stop on it.
+        on_touchpad_hold(f: fn(&mut S)) => runtime.on_touchpad_hold; rune_core::render_used::mark_layer_isolation;
         /// Hears the modifier keys held down (Shift, Control, Alt or Option, the logo key) each time
         /// they change, wherever focus is and whether or not anything takes the key, as a web page's
         /// window-level `keydown`/`keyup` for `Alt` hear it; and none held once the window loses

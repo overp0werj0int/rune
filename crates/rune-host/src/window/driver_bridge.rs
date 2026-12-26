@@ -49,6 +49,13 @@ use crate::time::Instant;
         self.driver(|rt, app| rt.keys_lost(app));
     }
 
+    fn touchpad_hold(&mut self) {
+        self.driver(|rt, app| {
+            rt.interrupt_scroll_coast(None);
+            app.on_touchpad_hold();
+        });
+    }
+
     fn set_live_visible(&mut self, visible: bool) {
         self.driver(|rt, app| rt.set_live_visible(app, visible));
     }

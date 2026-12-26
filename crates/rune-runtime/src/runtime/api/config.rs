@@ -63,6 +63,7 @@ impl<S> TurnScope<S> {
     #[doc(hidden)] pub on_focus_exit: Option<fn(&mut S, crate::FocusExit, &mut Tx)>,
     #[doc(hidden)] pub on_key_capture: Option<fn(&mut S, &crate::KeyEvent, &mut Tx) -> bool>,
     #[doc(hidden)] pub on_key_up_capture: Option<fn(&mut S, &crate::KeyEvent, &mut Tx) -> bool>,
+    #[doc(hidden)] pub on_touchpad_hold: Option<fn(&mut S)>,
     #[doc(hidden)] pub on_mods: Option<fn(&mut S, crate::Mods, &mut Tx)>,
     #[doc(hidden)] pub on_visibility: Option<fn(&mut S, bool, &mut Tx)>,
     #[doc(hidden)] pub on_url_change: Option<fn(&mut S, &str, &mut Tx)>,
@@ -120,6 +121,7 @@ impl<S: 'static> Clone for RuntimeConfig<S> {
             on_focus_exit: self.on_focus_exit,
             on_key_capture: self.on_key_capture,
             on_key_up_capture: self.on_key_up_capture,
+            on_touchpad_hold: self.on_touchpad_hold,
             on_mods: self.on_mods,
             on_visibility: self.on_visibility,
             on_url_change: self.on_url_change,
@@ -150,6 +152,7 @@ impl<S: 'static> Default for RuntimeConfig<S> {
             on_focus_exit: None,
             on_key_capture: None,
             on_key_up_capture: None,
+            on_touchpad_hold: None,
             on_mods: None,
             on_visibility: None,
             on_url_change: None,
@@ -214,6 +217,7 @@ pub(crate) fn configure_parts<S: 'static>(
         on_focus_exit,
         on_key_capture,
         on_key_up_capture,
+        on_touchpad_hold,
         on_mods,
         on_visibility,
         on_url_change,
@@ -245,6 +249,7 @@ pub(crate) fn configure_parts<S: 'static>(
     hooks.on_focus_exit = on_focus_exit;
     hooks.on_key_capture = on_key_capture;
     hooks.on_key_up_capture = on_key_up_capture;
+    hooks.on_touchpad_hold = on_touchpad_hold;
     hooks.on_mods = on_mods;
     hooks.on_visibility = on_visibility;
     hooks.on_url_change = on_url_change;

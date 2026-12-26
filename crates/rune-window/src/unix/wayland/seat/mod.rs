@@ -18,6 +18,8 @@ use rune_wayland::backend::ObjectId;
 use rune_wayland::protocol::wl_seat::{self, Capability, WlSeat};
 use rune_wayland::{Connection, Dispatch, Proxy, QueueHandle, WEnum};
 #[cfg(feature = "wayland-full")]
+use rune_wayland::wp::pointer_gestures::zv1::client::zwp_pointer_gesture_hold_v1::ZwpPointerGestureHoldV1;
+#[cfg(feature = "wayland-full")]
 use rune_wayland::wp::pointer_gestures::zv1::client::zwp_pointer_gesture_pinch_v1::ZwpPointerGesturePinchV1;
 
 use crate::event::{Modifiers, Touch, TouchPhase, WindowEvent};
@@ -50,6 +52,8 @@ pub(crate) struct SeatState {
     pub(crate) pointer: Option<PointerState>,
     #[cfg(feature = "wayland-full")]
     pub(crate) pinch_gesture: Option<ZwpPointerGesturePinchV1>,
+    #[cfg(feature = "wayland-full")]
+    pub(crate) hold_gesture: Option<ZwpPointerGestureHoldV1>,
     pub(crate) touch: Option<rune_wayland::protocol::wl_touch::WlTouch>,
     pub(crate) touch_points: FxHashMap<i32, TouchPoint>,
     #[cfg(feature = "wayland-full")]
@@ -68,6 +72,8 @@ impl SeatState {
             pointer: None,
             #[cfg(feature = "wayland-full")]
             pinch_gesture: None,
+            #[cfg(feature = "wayland-full")]
+            hold_gesture: None,
             touch: None,
             touch_points: FxHashMap::default(),
             #[cfg(feature = "wayland-full")]
@@ -136,6 +142,10 @@ pub(crate) fn teardown_seat_pointer(
             cancel_pinch_gesture(events_sink, windows, pdata);
         }
         pinch.destroy();
+    }
+    #[cfg(feature = "wayland-full")]
+    if let Some(hold) = seat.hold_gesture.take() {
+        hold.destroy();
     }
     if let Some(mut ptr) = seat.pointer.take() {
         for win in windows.values() {
@@ -248,6 +258,10 @@ impl WaylandState {
                 seat.pinch_gesture = gestures_mgr
                     .as_ref()
                     .map(|m| m.get_pinch_gesture(&ptr_proxy, qh, PinchGestureData::default()));
+                seat.hold_gesture = gestures_mgr
+                    .as_ref()
+                    .filter(|m| m.version() >= 3)
+                    .map(|m| m.get_hold_gesture(&ptr_proxy, qh, ()));
             }
             seat.pointer = Some(PointerState::new(
                 ptr_proxy,
