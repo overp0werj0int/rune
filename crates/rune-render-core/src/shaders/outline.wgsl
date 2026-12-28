@@ -165,13 +165,19 @@ fn outline_root(p0: f32, p1: f32, p2: f32, c: f32) -> f32 {
     let a2 = p0 - 2.0 * p1 + p2;
     let a1 = 2.0 * (p1 - p0);
     let a0 = p0 - c;
-    if (abs(a2) < 1.0e-6) {
-        return clamp(-a0 / select(a1, 1.0e-6, abs(a1) < 1.0e-6), 0.0, 1.0);
-    }
-    let sq = sqrt(max(a1 * a1 - 4.0 * a2 * a0, 0.0));
-    let t0 = (-a1 - sq) / (2.0 * a2);
-    let t1 = (-a1 + sq) / (2.0 * a2);
-    return clamp(select(t1, t0, t0 >= -1.0e-4 && t0 <= 1.0 + 1.0e-4), 0.0, 1.0);
+    let rising = p2 >= p0;
+    let disc = max(a1 * a1 - 4.0 * a2 * a0, 0.0);
+    let sq = sqrt(disc);
+    let qq = -0.5 * (a1 + select(-sq, sq, a1 >= 0.0));
+    let use_r1 = (a1 < 0.0) == rising;
+    // Same Citardauq + A1 = 0 direct-root guard as `outline_integrate` / `outline_roots2`:
+    // avoids catastrophic cancellation on straight/near-linear diagonals where `a2` is f32
+    // rounding noise just above 1e-6 while staying discontinuity-free at `a1 = 0`.
+    let use_direct = (a1 * a1) <= abs(a2 * a0);
+    let num = select(select(a0, qq, use_r1), -a1 + select(-sq, sq, rising), use_direct);
+    let den = select(select(qq, a2, use_r1), 2.0 * a2, use_direct);
+    let valid = den != 0.0;
+    return clamp(select(0.0, num / select(1.0, den, valid), valid), 0.0, 1.0);
 }
 
 // Slug's coverage (Lengyel 2017): the winding along a horizontal and a vertical ray through the

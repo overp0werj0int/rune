@@ -330,3 +330,177 @@ fn fill_drift_zero_a1_monotone_quad_matches_cpu_without_citardauq_sign_flip() {
         "zero-a1 monotone quadratic drifted on GPU FillPass (Citardauq sign flip?): {drift:?}",
     );
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn fill_drift_slug_straight_diagonal_avoids_quadratic_cancellation() {
+    let Some((device, queue)) = real_test_device_and_queue() else {
+        return;
+    };
+    let Ok(mut renderer) = crate::Renderer::try_create(&device, crate::OFFSCREEN_FORMAT, false)
+    else {
+        return;
+    };
+    if !matches!(renderer.uber, crate::variant::Uber::Windfoil { .. }) {
+        return;
+    }
+    renderer.set_software_adapter_for_test(false);
+    if !renderer.atlas.usage().contains(rune_gpu::TextureUsages::RENDER_ATTACHMENT) {
+        renderer.atlas =
+            crate::Renderer::atlas_texture(&device, true, crate::ATLAS_PAGE0_START_ROWS).into();
+        renderer.rebind_all(&device);
+    }
+
+    // Closed diagonal parallelogram (`p1 = (p0 + p2) * 0.5` in font units) matching the straight
+    // diagonal strokes of `v`, `y`, `w`, `Z`, `K`. At ~40 px scale, subtracting `local` produces
+    // `|a2| ~ 2e-6..8e-6` in f32, which sent the naive quadratic in `outline_root` into
+    // catastrophic cancellation on hardware GPUs (Apple AGX / Borealis).
+    let f = f32::to_bits;
+    let pts: [([f32; 2], [f32; 2]); 4] = [
+        ([120.0, 720.0], [360.0, 0.0]),
+        ([360.0, 0.0], [500.0, 0.0]),
+        ([500.0, 0.0], [260.0, 720.0]),
+        ([260.0, 720.0], [120.0, 720.0]),
+    ];
+    let mut texels = vec![
+        [0u32; 4],            // sentinel at index 0
+        [2, 1, f(0.0), 0],    // record 1: 1 band covering the whole contour
+        [3, 4, 0, 0],         // band 0: 4 pieces starting at texel 3
+    ];
+    for (p0, p2) in pts {
+        let p1 = [0.5 * (p0[0] + p2[0]), 0.5 * (p0[1] + p2[1])];
+        let max_x = p0[0].max(p2[0]);
+        texels.push([f(p0[0]), f(p0[1]), f(p1[0]), f(p1[1])]);
+        texels.push([f(p2[0]), f(p2[1]), 0x00, f(max_x)]);
+    }
+
+    let mut atlas = rune_text::Atlas::new();
+    atlas.outlines = rune_text::outline::OutlineStore::from_texels(texels);
+    renderer.attach_text(&mut atlas);
+
+    let scale = 44.0_f32 / 720.0_f32;
+    let (w, h) = (40u32, 48u32);
+    let mut queued = Vec::with_capacity(4);
+    let mut refs = Vec::with_capacity(4);
+    let mut cursor_x = 1u32;
+    for &subpx in &[0u8, 15, 30, 45] {
+        let phase_x = f32::from(subpx) / 60.0;
+        let base_fill = rune_paint::atlas::Fill {
+            record: 1,
+            hint: 0,
+            scale,
+            radius: 0.0,
+            pen: [phase_x + 2.0, 46.0],
+            coverage: 0,
+        };
+        let slug_fill = rune_paint::atlas::Fill {
+            coverage: rune_paint::shader_consts::OUTLINE_MODE_SLUG,
+            ..base_fill
+        };
+        let rect = [cursor_x, 1, w, h];
+        let mut cpu = Vec::with_capacity((w * h) as usize);
+        rune_text::outline::fill_mask(&atlas.outlines, &base_fill, [cursor_x, 1], w, h, &mut cpu);
+        queued.push(rune_paint::atlas::QueuedFill { rect, fill: slug_fill });
+        refs.push((0u16, rect, cpu));
+        cursor_x += w + 2;
+    }
+
+    let staging = renderer.uploads.staging(&device, &queue);
+    let _ = renderer.upload_outlines(&device, &staging, &mut atlas);
+    renderer.ensure_fill_pass(&device);
+    let ranges = {
+        let crate::variant::Uber::Windfoil { fill, .. } = &mut renderer.uber else {
+            return;
+        };
+        if !fill.is_ready() {
+            return;
+        }
+        fill.stage(&device, &staging, &[(0, queued)])
+    };
+    let mut encoder = device.create_command_encoder(&Default::default());
+    staging.flush(&mut encoder);
+    {
+        let crate::variant::Uber::Windfoil { fill, .. } = &renderer.uber else {
+            return;
+        };
+        fill.encode(&mut encoder, &[(0, renderer.atlas.as_ref(), ranges[0].1.clone())]);
+    }
+    queue.submit([encoder.finish()]);
+
+    // Read back GPU Slug masks from atlas page 0 and verify every solid interior/exterior pixel
+    // (3x3 uniform neighborhood in the analytic CPU reference) matches without root-cancellation
+    // streaks.
+    let rows = renderer.atlas.height();
+    let stride = crate::ATLAS_SIZE;
+    let buf_size = u64::from(stride) * u64::from(rows);
+    let readback = device.create_buffer(&rune_gpu::BufferDescriptor {
+        label: Some("slug diagonal readback"),
+        size: buf_size,
+        usage: rune_gpu::BufferUsages::COPY_DST | rune_gpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut rb_enc = device.create_command_encoder(&Default::default());
+    rb_enc.copy_texture_to_buffer(
+        renderer.atlas.as_image_copy(),
+        rune_gpu::TexelCopyBufferInfo {
+            buffer: &readback,
+            layout: rune_gpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(stride),
+                rows_per_image: Some(rows),
+            },
+        },
+        rune_gpu::Extent3d {
+            width: stride,
+            height: rows,
+            depth_or_array_layers: 1,
+        },
+    );
+    queue.submit([rb_enc.finish()]);
+    let slice = readback.slice(..);
+    slice.map_async(rune_gpu::MapMode::Read, |_| {});
+    rune_gpu::health::poll(&device, rune_gpu::PollType::wait_indefinitely()).expect("poll");
+    let atlas_bytes = slice.get_mapped_range().expect("mapped").to_vec();
+    readback.unmap();
+
+    let mut bad_interior_or_exterior = 0usize;
+    let mut max_flat_diff = 0u8;
+    let mut solid_interior_checked = 0usize;
+    for &(_page, [x, y, rw, rh], ref cpu) in &refs {
+        let (rw_u, rh_u) = (rw as usize, rh as usize);
+        for py in 1..rh_u - 1 {
+            for px in 1..rw_u - 1 {
+                let center = cpu[py * rw_u + px];
+                let mut uniform = true;
+                for dy in -1isize..=1 {
+                    for dx in -1isize..=1 {
+                        let nb = cpu[(py as isize + dy) as usize * rw_u + (px as isize + dx) as usize];
+                        if nb != center {
+                            uniform = false;
+                            break;
+                        }
+                    }
+                    if !uniform {
+                        break;
+                    }
+                }
+                if uniform {
+                    if center == 255 {
+                        solid_interior_checked += 1;
+                    }
+                    let g = atlas_bytes[((y + py as u32) * stride + x + px as u32) as usize];
+                    let d = g.abs_diff(center);
+                    max_flat_diff = max_flat_diff.max(d);
+                    if d > 2 {
+                        bad_interior_or_exterior += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(solid_interior_checked > 50, "expected solid interior pixels in diagonal test shape");
+    assert_eq!(
+        bad_interior_or_exterior, 0,
+        "Slug GPU FillPass produced {bad_interior_or_exterior} corrupted solid interior/exterior pixels (max diff {max_flat_diff}) on straight diagonal stroke",
+    );
+}
