@@ -565,7 +565,8 @@ impl PaintBuildCoreExt for RuntimeCore {
             // `El::rotate`: this subtree draws into a layer turned about its origin.
             // The layer takes the clips from above; the node's own clips apply inside, upright.
             let own_turn = if gpu_presence_k.is_some() || p.transform.rotate != 0.0 || own_has_3d || press_xy.is_some() || n.vis.has_layer_affine() {
-                cold::resolve_own_turn_cold(n, &p, (flight_dest, gpu_presence_k, own_rotate_x, own_rotate_y, press_xy), (rect_pt, centre_to, sp.pivot_y_px, sc, s))
+                let snap_pivot = !snap_disabled && flight_dest.is_none() && unscaled;
+                cold::resolve_own_turn_cold(n, &p, (flight_dest, gpu_presence_k, own_rotate_x, own_rotate_y, press_xy), (rect_pt, centre_to, sp.pivot_y_px, sc, s, snap_pivot))
             } else { None };
             let row_mask = self.paint.row_mask_at(i);
             let slow_paths::TurnBuildResult { node_turn, turn_index, direct_shape_turn, turned_layer_idx } = if self.paint.inh_mod_of(&pinh).turn == 0 && own_turn.is_none() {

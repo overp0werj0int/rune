@@ -652,12 +652,17 @@ pub(super) fn open_snap_layer_cold(pixel_snap: &mut paint_state::PixelSnapSlot, 
 }
 
 #[cold] #[inline(never)]
-pub(super) fn resolve_own_turn_cold(n: &Node, p: &rune_motion::Presented, (flight_dest, gpu_presence_k, rx, ry, press_xy): (Option<crate::runtime::motion::tracks::FlightDest>, Option<f32>, f32, f32, Option<[f32; 2]>), (rect_pt, centre_to, pivot_y_px, sc, s): ([f32; 4], [f32; 2], Option<f32>, f32, f32)) -> Option<crate::render::LayerTransform> {
+pub(super) fn resolve_own_turn_cold(n: &Node, p: &rune_motion::Presented, (flight_dest, gpu_presence_k, rx, ry, press_xy): (Option<crate::runtime::motion::tracks::FlightDest>, Option<f32>, f32, f32, Option<[f32; 2]>), (rect_pt, centre_to, pivot_y_px, sc, s, snap_pivot): ([f32; 4], [f32; 2], Option<f32>, f32, f32, bool)) -> Option<crate::render::LayerTransform> {
     let mut turn_pivot = pose::turn_pivot(flight_dest, n.vis.origin, rect_pt, centre_to, s);
     if flight_dest.is_none() && let Some(py) = pivot_y_px { turn_pivot[1] = py; }
     match gpu_presence_k {
         Some(k) => resolve_presence_scale_turn(k, turn_pivot),
-        None => resolve_own_turn(p.transform.rotate, rx, ry, &n.vis, press_xy, turn_pivot, sc * s),
+        None => match resolve_own_turn(p.transform.rotate, rx, ry, &n.vis, press_xy, turn_pivot, sc * s) {
+            Some(crate::render::LayerTransform::Rotate { angle, pivot }) if snap_pivot => {
+                Some(crate::render::LayerTransform::Rotate { angle, pivot: pose::snap_orthogonal_pivot(angle, pivot) })
+            }
+            other => other,
+        },
     }
 }
 

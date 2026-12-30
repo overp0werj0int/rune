@@ -520,6 +520,34 @@ pub(super) fn implicit_animating_rest_cold(
     }
 }
 
+/// Snaps a resting right-angle (`±90°`, `±180°`, `±270°`) layer rotation pivot in device pixels
+/// onto the texel-exact lattice so `shader.wgsl` and `rune-cpu-boot` bilinear resampling sample
+/// exact texel centers (`f == (0, 0)`) with zero 4-tap blur at any display scale factor.
+///
+/// For `±90°`, inverse rotation maps pixel centers `(ix + 0.5, iy + 0.5)` to local coordinates
+/// whose fractional offsets are `fract(px - py)` and `fract(px + py)`; snapping `u = px + py` and
+/// `v = px - py` to integers guarantees both are zero while moving the pivot by at most `0.354 px`.
+/// For `±180°`, inverse rotation uses `2 * pivot`, so snapping each axis to `0.5 px` suffices.
+#[inline]
+#[doc(hidden)] pub fn snap_orthogonal_pivot(angle: f32, pivot: [f32; 2]) -> [f32; 2] {
+    if !angle.is_finite() || !pivot[0].is_finite() || !pivot[1].is_finite() {
+        return pivot;
+    }
+    let q = (angle / std::f32::consts::FRAC_PI_2).round();
+    if !q.is_finite() || (angle - q * std::f32::consts::FRAC_PI_2).abs() > 1e-5 {
+        return pivot;
+    }
+    match (q as i64).rem_euclid(4) {
+        1 | 3 => {
+            let u = (pivot[0] + pivot[1]).round();
+            let v = (pivot[0] - pivot[1]).round();
+            [(u + v) * 0.5, (u - v) * 0.5]
+        }
+        2 => [(pivot[0] * 2.0).round() * 0.5, (pivot[1] * 2.0).round() * 0.5],
+        _ => pivot,
+    }
+}
+
 #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
 #[doc(hidden)] pub fn flight_cover(
     launches: &flights::Launches,

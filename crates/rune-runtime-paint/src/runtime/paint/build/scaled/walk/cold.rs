@@ -468,9 +468,15 @@ pub(super) fn resolve_and_open_isolated_turn_cold(
     };
     let (w, h) = ((r[2] - r[0]).max(0.0), (r[3] - r[1]).max(0.0));
     let turn_pivot = pose::turn_pivot(ctx.flight_dest, origin, ctx.rect_pt, ctx.centre_to, s);
-    let own_turn = resolve_own_turn(
+    let snap_pivot = !ctx.snap_disabled && ctx.flight_dest.is_none() && ctx.snap_aligned;
+    let own_turn = match resolve_own_turn(
         ctx.rotate, own_rotate_x, own_rotate_y, &core.tree.node(ctx.i).vis, ctx.press_xy, turn_pivot, ctx.sc * s,
-    );
+    ) {
+        Some(crate::render::LayerTransform::Rotate { angle, pivot }) if snap_pivot => {
+            Some(crate::render::LayerTransform::Rotate { angle, pivot: pose::snap_orthogonal_pivot(angle, pivot) })
+        }
+        other => other,
+    };
     let (node_turn, turn_index) = if ctx.parent_turn == 0 && own_turn.is_none() {
         (None, 0)
     } else {
